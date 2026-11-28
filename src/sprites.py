@@ -387,12 +387,17 @@ def signpost():
     return _with_shadow(s, 16, 28, 4, 1.2)
 
 
-def market_stall():
+# the awning colours a custom stall can have (besides the town market's red)
+STALL_COLOURS = {'blue': 'U', 'green': 'G', 'yellow': 'y', 'purple': 'v', 'orange': 'r', 'teal': 'T', 'pink': 'P'}
+
+
+def market_stall(stripe='R'):
+    """A market stall: a striped awning (red; other colours for custom stalls, see STALL_COLOURS), a counter of goods."""
     s = Sprite()
     s.rect(5, 6, 26, 11, 'W')
-    for x in range(5, 27, 4): s.rect(x, 6, x + 1, 11, 'R')
+    for x in range(5, 27, 4): s.rect(x, 6, x + 1, 11, stripe)
     s.rect(5, 11, 26, 11, 'b')
-    for x in range(5, 27, 2): s.set(x, 12, 'R' if (x // 2) % 2 else 'W')
+    for x in range(5, 27, 2): s.set(x, 12, stripe if (x // 2) % 2 else 'W')
     s.rect(6, 12, 7, 27, 'B'); s.rect(24, 12, 25, 27, 'B')
     s.rect(4, 19, 27, 20, 't'); s.rect(4, 21, 27, 26, 'B'); s.rect(4, 21, 27, 21, 'b')
     for x in range(6, 26, 4): s.rect(x, 22, x, 26, 'b')
@@ -659,6 +664,7 @@ PROPS = [
     ('house_red', lambda: house('red')), ('house_blue', lambda: house('blue')), ('house_green', lambda: house('green')),
     ('tree', tree), ('bush', bush), ('barrel', barrel), ('crate', crate), ('fence', fence), ('fence_end_l', fence_end_l), ('fence_end_r', fence_end_r), ('fence_v', fence_v),
     ('lamppost', lamppost), ('signpost', signpost), ('market_stall', market_stall),
+    *[(f'market_stall_{name}', (lambda c=c: market_stall(c))) for name, c in STALL_COLOURS.items()],
 ]
 
 

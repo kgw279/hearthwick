@@ -97,8 +97,9 @@ export class Content {
   /** Ingredients and prepared items, plus dishes (a bag can hold either). */
   readonly items: Record<string, ItemData>;
   readonly shops: Record<string, ShopData>;
-  /** Themes for custom shops and stalls. */
+  /** Themes for custom shops and stalls, and the looks they can have (a stall's colours, shop buildings). */
   readonly themes: Record<string, ShopTheme>;
+  readonly looks: { stall: string[]; shop: string[] };
   readonly forageNodes: Record<string, ForageNodeData>;
   /** Forage spots' names, by id ("Sunny Meadow"). */
   readonly spotNames: Record<string, string>;
@@ -125,6 +126,7 @@ export class Content {
     };
     this.shops = data.shops as Record<string, ShopData>;
     this.themes = data.shop_themes as Record<string, ShopTheme>;
+    this.looks = data.shop_looks as { stall: string[]; shop: string[] };
     this.forageNodes = data.forage_nodes as Record<string, ForageNodeData>;
     this.spotNames = Object.fromEntries(Object.entries(data.forage_spots as Record<string, { name: string }>).map(([k, v]) => [k, v.name]));
     this.economy = data.economy as Economy;

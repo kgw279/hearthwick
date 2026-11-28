@@ -1195,38 +1195,80 @@
           "w": 32,
           "h": 32
         },
-        "water_wheel_f0": {
+        "market_stall_blue": {
           "x": 96,
           "y": 32,
           "w": 32,
           "h": 32
         },
-        "water_wheel_f1": {
+        "market_stall_green": {
           "x": 128,
           "y": 32,
           "w": 32,
           "h": 32
         },
-        "water_wheel_f2": {
+        "market_stall_yellow": {
           "x": 160,
           "y": 32,
           "w": 32,
           "h": 32
         },
-        "water_wheel_f3": {
+        "market_stall_purple": {
           "x": 192,
           "y": 32,
           "w": 32,
           "h": 32
         },
-        "bridge_rail_n": {
+        "market_stall_orange": {
           "x": 224,
           "y": 32,
           "w": 32,
           "h": 32
         },
-        "bridge_rail_s": {
+        "market_stall_teal": {
           "x": 0,
+          "y": 64,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_pink": {
+          "x": 32,
+          "y": 64,
+          "w": 32,
+          "h": 32
+        },
+        "water_wheel_f0": {
+          "x": 64,
+          "y": 64,
+          "w": 32,
+          "h": 32
+        },
+        "water_wheel_f1": {
+          "x": 96,
+          "y": 64,
+          "w": 32,
+          "h": 32
+        },
+        "water_wheel_f2": {
+          "x": 128,
+          "y": 64,
+          "w": 32,
+          "h": 32
+        },
+        "water_wheel_f3": {
+          "x": 160,
+          "y": 64,
+          "w": 32,
+          "h": 32
+        },
+        "bridge_rail_n": {
+          "x": 192,
+          "y": 64,
+          "w": 32,
+          "h": 32
+        },
+        "bridge_rail_s": {
+          "x": 224,
           "y": 64,
           "w": 32,
           "h": 32

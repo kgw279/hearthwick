@@ -43,7 +43,27 @@ THEMES = {
     'herbs': ('Herb & Spice Stall', 'Spice Merchant', ['herbs', 'salt', 'peppercorns', 'ember_pepper']),
     'bakery': ('Bread Stall', 'Baker', ['bread_loaf', 'bread_rolls', 'flatbread', 'scones', 'oatcakes', 'crackers']),
     'sweets': ('Sweet Stall', 'Confectioner', ['honey', 'honey_syrup', 'shortbread', 'honey_flapjacks', 'meringues', 'granola']),
+    'furniture': ('Furniture Stall', 'Furniture Maker', ['bed', 'nightstand', 'wardrobe', 'chest', 'armchair', 'bookshelf', 'cupboard',
+                                                        'table_1', 'table_2', 'table_4', 'chair_down', 'stool', 'bench_middle',
+                                                        'long_table_middle', 'bar_counter']),
+    'linens': ('Linen Stall', 'Draper', ['pillow', 'bed_linens']),
+    'supplies': ('Sundries Stall', 'Chandler', ['candles', 'soap', 'pillow']),
+    'home_goods': ('Home Goods Stall', 'Home Goods', ['hand_mill', 'mixing_table', 'cutting_board', 'stove', 'grill', 'oven', 'cauldron',
+                                                     'brewing_cask', 'wash_tub', 'pantry_shelf', 'plating_station', 'barrel', 'keg',
+                                                     'barrel_stack', 'crate']),
+    'decor': ('Decor Stall', 'Decorator', ['deco_painting', 'deco_sconce', 'deco_banner', 'deco_menu_board', 'wall_shelf', 'shelf_jars',
+                                          'rug', 'runner_middle', 'doormat', 'potted_plant', 'floor_lamp']),
+    'tableware': ('Crockery Stall', 'Potter', ['wood_plate', 'clay_plate', 'pewter_plate', 'wood_bowl', 'clay_bowl', 'pewter_bowl',
+                                              'wood_mug', 'clay_mug', 'pewter_mug', 'wood_cutlery', 'iron_cutlery', 'pewter_cutlery']),
 }
+# how a custom one can look: a stall's awning colour, or a shop's building (art names)
+LOOKS = {
+    'stall': ['market_stall', 'market_stall_blue', 'market_stall_green', 'market_stall_yellow', 'market_stall_purple',
+              'market_stall_orange', 'market_stall_teal', 'market_stall_pink'],
+    'shop': ['general_store', 'bakery', 'butcher', 'dairy', 'fishmonger', 'spice_shop', 'house_red', 'house_blue', 'house_green'],
+}
+# goods out at a time, by theme (the rest: THEME_SHELF)
+THEME_SHELVES = {'furniture': 6, 'home_goods': 6, 'decor': 6, 'tableware': 6}
 THEME_SHELF = 4          # goods out at a time
 THEME_HOURS = (7, 17)
 
@@ -56,7 +76,8 @@ def themes(items, shops):
     for tid, (stall, shop, goods) in THEMES.items():
         have = [g for g in goods if g in items]
         out[tid] = {
-            'stall': stall, 'shop': shop, 'shelf': min(THEME_SHELF, len(have)), 'hours': list(THEME_HOURS),
-            'pool': [{'item': g, 'price': price.get(g, max(1, items[g]['value'])), 'daily_qty': 4} for g in have],
+            'stall': stall, 'shop': shop, 'shelf': min(THEME_SHELVES.get(tid, THEME_SHELF), len(have)), 'hours': list(THEME_HOURS),
+            'pool': [{'item': g, 'price': price.get(g, max(1, items[g]['value'])), 'daily_qty': 2 if items[g]['kind'] == 'furniture' else 4}
+                     for g in have],
         }
     return out

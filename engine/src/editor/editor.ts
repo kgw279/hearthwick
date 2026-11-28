@@ -44,6 +44,7 @@ import { Nav } from '../ui/screen';
 import { Menu, type MenuPage } from './menu';
 import { buildPalette, type Category } from './palette';
 import { blankInterior, blankOutdoor, UNLINKED } from './templates';
+import { ShopStyle, type StyleChange } from './shopStyle';
 import { validate, type Issue } from './validate';
 import { History } from './history';
 import { growRoom, growTiles, trimRoom, type Shift } from './roomfit';
@@ -125,6 +126,8 @@ export class Editor {
   private time = 0;
   private readonly nudger = new Nudge(); // D-pad nudging (same feel as nudging a carried piece)
   private lastPainted = '';
+  /** The window for a custom shop's theme and look, while it's open. */
+  private styling: ShopStyle | null = null;
   /** A stroke is under way: painting needs a fresh press (not a button still held from choosing a brush). */
   private stroking = false;
   /** Which brush size (BRUSHES): how many cells across a stroke paints. */
@@ -320,6 +323,10 @@ export class Editor {
     }
     if (this.picking) {
       this.updatePicker(dt);
+      return;
+    }
+    if (this.styling) {
+      if (!this.styling.update(input, dt)) this.styling = null;
       return;
     }
     const pad = input.device === 'gamepad';
@@ -591,7 +598,12 @@ export class Editor {
     }
     const p = this.ghost();
     if (p.behavior?.type === 'storage' && !p.behavior.id) p.behavior = { ...p.behavior, id: this.newStorageId(p) };
-    if (p.behavior?.type === 'custom_shop' && !p.behavior.id) p.behavior = { ...p.behavior, id: this.newShopId() };
+    if (p.behavior?.type === 'custom_shop' && !p.behavior.id) {
+      p.behavior = { ...p.behavior, id: this.newShopId() };
+      this.layout.props.push(p);
+      this.changed('Placed');
+      return this.openStyle(this.layout.props.length - 1); // what it sells and how it looks
+    }
     this.layout.props.push(p);
     if (isPassage(p) && !p.behavior) return this.passageToNewRoom(p);
     this.changed('Placed');
@@ -633,16 +645,22 @@ export class Editor {
     return `${this.layout.id}_shop_${n}`;
   }
 
-  /** Step the theme of the custom shop under the cursor (d: 1 next, -1 previous); returns its name. */
-  private cycleTheme(index: number, d: number): string {
+  /** Open the window for a custom shop's theme and look. */
+  private openStyle(index: number): void {
     const p = this.layout.props[index];
-    if (p.behavior?.type !== 'custom_shop') return '';
-    const themes = Object.keys(this.game.content.themes);
-    const theme = themes[(themes.indexOf(p.behavior.theme) + d + themes.length) % themes.length];
+    if (p.behavior?.type !== 'custom_shop') return;
+    const { content, assets } = this.game;
+    this.styling = new ShopStyle(p, content, assets, (c) => this.restyle(p, c), (sprite, x, y) => this.thumb({ sprite, x: 0, y: 0 }, x, y));
+  }
+
+  /** A custom shop's theme or look chosen. */
+  private restyle(p: PlacedProp, c: StyleChange): void {
+    if (p.behavior?.type !== 'custom_shop') return;
     this.history.record();
-    p.behavior = { ...p.behavior, theme };
-    this.changed(`Sells: ${theme}`);
-    return theme;
+    if (c.theme) p.behavior = { ...p.behavior, theme: c.theme };
+    if (c.sprite) p.sprite = c.sprite;
+    const shop = this.game.content.customShop(p.behavior.id, p.behavior.theme, String(p.sprite).startsWith('market_stall'));
+    this.changed(this.game.content.shop(shop).name);
   }
 
   /** An id for a new container, unique across every map: "<map>_<art>_<n>". */
@@ -1122,10 +1140,9 @@ export class Editor {
         { label: 'Snap', note: snapName(this.snap), run: () => void this.cycleSnap(), cycle: (d) => this.cycleSnap(d) },
         { label: 'Brush size', note: `${this.brushCells}x${this.brushCells}`, run: () => void this.cycleBrush(), cycle: (d) => this.cycleBrush(d) },
         ...(hit >= 0 && this.layout.props[hit].behavior?.type === 'custom_shop' ? [{
-          label: 'Shop theme',
+          label: 'Shop: sells & look...',
           note: (this.layout.props[hit].behavior as { theme: string }).theme,
-          run: () => void this.cycleTheme(hit, 1),
-          cycle: (d: number) => this.cycleTheme(hit, d),
+          run: () => this.openStyle(hit),
         }] : []),
         { label: 'Export as file', note: `${here}.json`, run: () => this.exportFile() },
         { label: 'New map', run: () => this.newMapMenu() },
@@ -1304,6 +1321,10 @@ export class Editor {
       if (!this.active) return;
       const m = toView(e);
       if (this.menu.pointer(m.x, m.y, false)) return;
+      if (this.styling) {
+        this.styling.pointer(m.x, m.y, null);
+        return;
+      }
       if (this.picking) {
         this.pickHover = this.pickSlotUnder(m);
         return;
@@ -1330,6 +1351,10 @@ export class Editor {
       if (!this.active) return;
       this.mouse = toView(e);
       if (this.menu.pointer(this.mouse.x, this.mouse.y, e.button === 0)) return;
+      if (this.styling) {
+        if (!this.styling.pointer(this.mouse.x, this.mouse.y, e.button)) this.styling = null;
+        return;
+      }
       if (this.picking) {
         this.pickerClick(this.mouse, e.button);
         return;
@@ -1555,6 +1580,7 @@ export class Editor {
     }
     this.drawHud();
     this.drawPalette();
+    this.styling?.draw(r);
     this.menu.draw(r, assets, this.game.input, this.time);
   }
 

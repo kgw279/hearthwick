@@ -29,6 +29,35 @@ FURNITURE = {   # id: (name, price, sheet, frame, layer, prop extras)
     'barrel': ('Barrel', 12, 'props', 'barrel', None, {}),
     'keg': ('Keg', 20, 'interior', 'keg', None, {}),
     'hearth': ('Hearth', 60, 'interior', 'fireplace', None, {'sprite': 'anim:fireplace', 'fps': 4, 'behavior': {'type': 'hearth'}}),
+    # dining: tables and chairs make seats for guests wherever they're set
+    'table_1': ('Small table', 18, 'tables', 'table_1', None, {'collider': 'table_1'}),
+    'table_2': ('Table for two', 24, 'tables', 'table_2', None, {'collider': 'table_2'}),
+    'table_4': ('Table for four', 36, 'tables', 'table_4', None, {'collider': 'table_4'}),
+    'chair_down': ('Chair', 8, 'chairs', 'chair_down', None, {}),
+    'stool': ('Stool', 5, 'stations', 'stool', None, {}),
+    'bar_counter': ('Bar counter', 30, 'interior', 'bar_counter', None, {}),
+    'long_table_middle': ('Long table', 26, 'furniture', 'long_table_middle', None, {}),
+    'bench_middle': ('Bench', 12, 'furniture', 'bench_middle', None, {}),
+    # decor
+    'deco_banner': ('Banner', 12, 'furniture', 'deco_banner', 'wall', {}),
+    'deco_menu_board': ('Menu board', 10, 'furniture', 'deco_menu_board', 'wall', {}),
+    'wall_shelf': ('Wall shelf', 10, 'furniture', 'wall_shelf', 'wall', {}),
+    'shelf_jars': ('Shelf of jars', 14, 'interior', 'shelf_jars', 'wall', {}),
+    'runner_middle': ('Runner rug', 8, 'furniture', 'runner_middle', 'floor', {}),
+    'doormat': ('Doormat', 4, 'furniture', 'doormat', 'floor', {}),
+    # home goods: the kitchen's stations (each works by what it is, wherever it's set) and stores
+    'hand_mill': ('Hand mill', 25, 'stations', 'hand_mill', None, {}),
+    'mixing_table': ('Mixing table', 25, 'stations', 'mixing_table', None, {}),
+    'cutting_board': ('Cutting board', 15, 'stations', 'cutting_board', None, {}),
+    'stove': ('Stove', 45, 'animated', 'stove_f0', None, {'sprite': 'anim:stove', 'fps': 4}),
+    'grill': ('Grill', 40, 'animated', 'grill_f0', None, {'sprite': 'anim:grill', 'fps': 4}),
+    'oven': ('Oven', 50, 'animated', 'oven_f0', None, {'sprite': 'anim:oven', 'fps': 4}),
+    'cauldron': ('Cauldron', 35, 'animated', 'cauldron_f0', None, {'sprite': 'anim:cauldron', 'fps': 4}),
+    'brewing_cask': ('Brewing cask', 40, 'animated', 'brewing_cask_f0', None, {'sprite': 'anim:brewing_cask', 'fps': 4}),
+    'wash_tub': ('Wash tub', 20, 'stations', 'wash_tub', None, {'behavior': {'type': 'wash'}}),
+    'pantry_shelf': ('Pantry shelf', 22, 'stations', 'pantry_shelf', None, {}),
+    'plating_station': ('Plating station', 30, 'plating', 'plating_station', None, {}),
+    'barrel_stack': ('Stack of barrels', 30, 'furniture', 'barrel_stack', None, {}),
 }
 
 

@@ -13728,6 +13728,751 @@
       ],
       "store": "furniture",
       "weight": 0
+    },
+    "table_1": {
+      "name": "Small table",
+      "kind": "furniture",
+      "tags": [],
+      "value": 18,
+      "shelf_life_days": null,
+      "sprite": {
+        "sheet": "tables",
+        "frame": "table_1"
+      },
+      "made_by": [],
+      "used_in": {
+        "items": [],
+        "dishes": []
+      },
+      "prop": {
+        "sprite": "table_1",
+        "collider": "table_1"
+      },
+      "sources": [
+        {
+          "type": "shop",
+          "shop": "furnisher",
+          "price": 18
+        }
+      ],
+      "store": "furniture",
+      "weight": 0
+    },
+    "table_2": {
+      "name": "Table for two",
+      "kind": "furniture",
+      "tags": [],
+      "value": 24,
+      "shelf_life_days": null,
+      "sprite": {
+        "sheet": "tables",
+        "frame": "table_2"
+      },
+      "made_by": [],
+      "used_in": {
+        "items": [],
+        "dishes": []
+      },
+      "prop": {
+        "sprite": "table_2",
+        "collider": "table_2"
+      },
+      "sources": [
+        {
+          "type": "shop",
+          "shop": "furnisher",
+          "price": 24
+        }
+      ],
+      "store": "furniture",
+      "weight": 0
+    },
+    "table_4": {
+      "name": "Table for four",
+      "kind": "furniture",
+      "tags": [],
+      "value": 36,
+      "shelf_life_days": null,
+      "sprite": {
+        "sheet": "tables",
+        "frame": "table_4"
+      },
+      "made_by": [],
+      "used_in": {
+        "items": [],
+        "dishes": []
+      },
+      "prop": {
+        "sprite": "table_4",
+        "collider": "table_4"
+      },
+      "sources": [
+        {
+          "type": "shop",
+          "shop": "furnisher",
+          "price": 36
+        }
+      ],
+      "store": "furniture",
+      "weight": 0
+    },
+    "chair_down": {
+      "name": "Chair",
+      "kind": "furniture",
+      "tags": [],
+      "value": 8,
+      "shelf_life_days": null,
+      "sprite": {
+        "sheet": "chairs",
+        "frame": "chair_down"
+      },
+      "made_by": [],
+      "used_in": {
+        "items": [],
+        "dishes": []
+      },
+      "prop": {
+        "sprite": "chair_down"
+      },
+      "sources": [
+        {
+          "type": "shop",
+          "shop": "furnisher",
+          "price": 8
+        }
+      ],
+      "store": "furniture",
+      "weight": 0
+    },
+    "stool": {
+      "name": "Stool",
+      "kind": "furniture",
+      "tags": [],
+      "value": 5,
+      "shelf_life_days": null,
+      "sprite": {
+        "sheet": "stations",
+        "frame": "stool"
+      },
+      "made_by": [],
+      "used_in": {
+        "items": [],
+        "dishes": []
+      },
+      "prop": {
+        "sprite": "stool"
+      },
+      "sources": [
+        {
+          "type": "shop",
+          "shop": "furnisher",
+          "price": 5
+        }
+      ],
+      "store": "furniture",
+      "weight": 0
+    },
+    "bar_counter": {
+      "name": "Bar counter",
+      "kind": "furniture",
+      "tags": [],
+      "value": 30,
+      "shelf_life_days": null,
+      "sprite": {
+        "sheet": "interior",
+        "frame": "bar_counter"
+      },
+      "made_by": [],
+      "used_in": {
+        "items": [],
+        "dishes": []
+      },
+      "prop": {
+        "sprite": "bar_counter"
+      },
+      "sources": [
+        {
+          "type": "shop",
+          "shop": "furnisher",
+          "price": 30
+        }
+      ],
+      "store": "furniture",
+      "weight": 0
+    },
+    "long_table_middle": {
+      "name": "Long table",
+      "kind": "furniture",
+      "tags": [],
+      "value": 26,
+      "shelf_life_days": null,
+      "sprite": {
+        "sheet": "furniture",
+        "frame": "long_table_middle"
+      },
+      "made_by": [],
+      "used_in": {
+        "items": [],
+        "dishes": []
+      },
+      "prop": {
+        "sprite": "long_table_middle"
+      },
+      "sources": [
+        {
+          "type": "shop",
+          "shop": "furnisher",
+          "price": 26
+        }
+      ],
+      "store": "furniture",
+      "weight": 0
+    },
+    "bench_middle": {
+      "name": "Bench",
+      "kind": "furniture",
+      "tags": [],
+      "value": 12,
+      "shelf_life_days": null,
+      "sprite": {
+        "sheet": "furniture",
+        "frame": "bench_middle"
+      },
+      "made_by": [],
+      "used_in": {
+        "items": [],
+        "dishes": []
+      },
+      "prop": {
+        "sprite": "bench_middle"
+      },
+      "sources": [
+        {
+          "type": "shop",
+          "shop": "furnisher",
+          "price": 12
+        }
+      ],
+      "store": "furniture",
+      "weight": 0
+    },
+    "deco_banner": {
+      "name": "Banner",
+      "kind": "furniture",
+      "tags": [],
+      "value": 12,
+      "shelf_life_days": null,
+      "sprite": {
+        "sheet": "furniture",
+        "frame": "deco_banner"
+      },
+      "made_by": [],
+      "used_in": {
+        "items": [],
+        "dishes": []
+      },
+      "prop": {
+        "sprite": "deco_banner",
+        "layer": "wall"
+      },
+      "sources": [
+        {
+          "type": "shop",
+          "shop": "furnisher",
+          "price": 12
+        }
+      ],
+      "store": "furniture",
+      "weight": 0
+    },
+    "deco_menu_board": {
+      "name": "Menu board",
+      "kind": "furniture",
+      "tags": [],
+      "value": 10,
+      "shelf_life_days": null,
+      "sprite": {
+        "sheet": "furniture",
+        "frame": "deco_menu_board"
+      },
+      "made_by": [],
+      "used_in": {
+        "items": [],
+        "dishes": []
+      },
+      "prop": {
+        "sprite": "deco_menu_board",
+        "layer": "wall"
+      },
+      "sources": [
+        {
+          "type": "shop",
+          "shop": "furnisher",
+          "price": 10
+        }
+      ],
+      "store": "furniture",
+      "weight": 0
+    },
+    "wall_shelf": {
+      "name": "Wall shelf",
+      "kind": "furniture",
+      "tags": [],
+      "value": 10,
+      "shelf_life_days": null,
+      "sprite": {
+        "sheet": "furniture",
+        "frame": "wall_shelf"
+      },
+      "made_by": [],
+      "used_in": {
+        "items": [],
+        "dishes": []
+      },
+      "prop": {
+        "sprite": "wall_shelf",
+        "layer": "wall"
+      },
+      "sources": [
+        {
+          "type": "shop",
+          "shop": "furnisher",
+          "price": 10
+        }
+      ],
+      "store": "furniture",
+      "weight": 0
+    },
+    "shelf_jars": {
+      "name": "Shelf of jars",
+      "kind": "furniture",
+      "tags": [],
+      "value": 14,
+      "shelf_life_days": null,
+      "sprite": {
+        "sheet": "interior",
+        "frame": "shelf_jars"
+      },
+      "made_by": [],
+      "used_in": {
+        "items": [],
+        "dishes": []
+      },
+      "prop": {
+        "sprite": "shelf_jars",
+        "layer": "wall"
+      },
+      "sources": [
+        {
+          "type": "shop",
+          "shop": "furnisher",
+          "price": 14
+        }
+      ],
+      "store": "furniture",
+      "weight": 0
+    },
+    "runner_middle": {
+      "name": "Runner rug",
+      "kind": "furniture",
+      "tags": [],
+      "value": 8,
+      "shelf_life_days": null,
+      "sprite": {
+        "sheet": "furniture",
+        "frame": "runner_middle"
+      },
+      "made_by": [],
+      "used_in": {
+        "items": [],
+        "dishes": []
+      },
+      "prop": {
+        "sprite": "runner_middle",
+        "layer": "floor"
+      },
+      "sources": [
+        {
+          "type": "shop",
+          "shop": "furnisher",
+          "price": 8
+        }
+      ],
+      "store": "furniture",
+      "weight": 0
+    },
+    "doormat": {
+      "name": "Doormat",
+      "kind": "furniture",
+      "tags": [],
+      "value": 4,
+      "shelf_life_days": null,
+      "sprite": {
+        "sheet": "furniture",
+        "frame": "doormat"
+      },
+      "made_by": [],
+      "used_in": {
+        "items": [],
+        "dishes": []
+      },
+      "prop": {
+        "sprite": "doormat",
+        "layer": "floor"
+      },
+      "sources": [
+        {
+          "type": "shop",
+          "shop": "furnisher",
+          "price": 4
+        }
+      ],
+      "store": "furniture",
+      "weight": 0
+    },
+    "hand_mill": {
+      "name": "Hand mill",
+      "kind": "furniture",
+      "tags": [],
+      "value": 25,
+      "shelf_life_days": null,
+      "sprite": {
+        "sheet": "stations",
+        "frame": "hand_mill"
+      },
+      "made_by": [],
+      "used_in": {
+        "items": [],
+        "dishes": []
+      },
+      "prop": {
+        "sprite": "hand_mill"
+      },
+      "sources": [
+        {
+          "type": "shop",
+          "shop": "furnisher",
+          "price": 25
+        }
+      ],
+      "store": "furniture",
+      "weight": 0
+    },
+    "mixing_table": {
+      "name": "Mixing table",
+      "kind": "furniture",
+      "tags": [],
+      "value": 25,
+      "shelf_life_days": null,
+      "sprite": {
+        "sheet": "stations",
+        "frame": "mixing_table"
+      },
+      "made_by": [],
+      "used_in": {
+        "items": [],
+        "dishes": []
+      },
+      "prop": {
+        "sprite": "mixing_table"
+      },
+      "sources": [
+        {
+          "type": "shop",
+          "shop": "furnisher",
+          "price": 25
+        }
+      ],
+      "store": "furniture",
+      "weight": 0
+    },
+    "cutting_board": {
+      "name": "Cutting board",
+      "kind": "furniture",
+      "tags": [],
+      "value": 15,
+      "shelf_life_days": null,
+      "sprite": {
+        "sheet": "stations",
+        "frame": "cutting_board"
+      },
+      "made_by": [],
+      "used_in": {
+        "items": [],
+        "dishes": []
+      },
+      "prop": {
+        "sprite": "cutting_board"
+      },
+      "sources": [
+        {
+          "type": "shop",
+          "shop": "furnisher",
+          "price": 15
+        }
+      ],
+      "store": "furniture",
+      "weight": 0
+    },
+    "stove": {
+      "name": "Stove",
+      "kind": "furniture",
+      "tags": [],
+      "value": 45,
+      "shelf_life_days": null,
+      "sprite": {
+        "sheet": "animated",
+        "frame": "stove_f0"
+      },
+      "made_by": [],
+      "used_in": {
+        "items": [],
+        "dishes": []
+      },
+      "prop": {
+        "sprite": "anim:stove",
+        "fps": 4
+      },
+      "sources": [
+        {
+          "type": "shop",
+          "shop": "furnisher",
+          "price": 45
+        }
+      ],
+      "store": "furniture",
+      "weight": 0
+    },
+    "grill": {
+      "name": "Grill",
+      "kind": "furniture",
+      "tags": [],
+      "value": 40,
+      "shelf_life_days": null,
+      "sprite": {
+        "sheet": "animated",
+        "frame": "grill_f0"
+      },
+      "made_by": [],
+      "used_in": {
+        "items": [],
+        "dishes": []
+      },
+      "prop": {
+        "sprite": "anim:grill",
+        "fps": 4
+      },
+      "sources": [
+        {
+          "type": "shop",
+          "shop": "furnisher",
+          "price": 40
+        }
+      ],
+      "store": "furniture",
+      "weight": 0
+    },
+    "oven": {
+      "name": "Oven",
+      "kind": "furniture",
+      "tags": [],
+      "value": 50,
+      "shelf_life_days": null,
+      "sprite": {
+        "sheet": "animated",
+        "frame": "oven_f0"
+      },
+      "made_by": [],
+      "used_in": {
+        "items": [],
+        "dishes": []
+      },
+      "prop": {
+        "sprite": "anim:oven",
+        "fps": 4
+      },
+      "sources": [
+        {
+          "type": "shop",
+          "shop": "furnisher",
+          "price": 50
+        }
+      ],
+      "store": "furniture",
+      "weight": 0
+    },
+    "cauldron": {
+      "name": "Cauldron",
+      "kind": "furniture",
+      "tags": [],
+      "value": 35,
+      "shelf_life_days": null,
+      "sprite": {
+        "sheet": "animated",
+        "frame": "cauldron_f0"
+      },
+      "made_by": [],
+      "used_in": {
+        "items": [],
+        "dishes": []
+      },
+      "prop": {
+        "sprite": "anim:cauldron",
+        "fps": 4
+      },
+      "sources": [
+        {
+          "type": "shop",
+          "shop": "furnisher",
+          "price": 35
+        }
+      ],
+      "store": "furniture",
+      "weight": 0
+    },
+    "brewing_cask": {
+      "name": "Brewing cask",
+      "kind": "furniture",
+      "tags": [],
+      "value": 40,
+      "shelf_life_days": null,
+      "sprite": {
+        "sheet": "animated",
+        "frame": "brewing_cask_f0"
+      },
+      "made_by": [],
+      "used_in": {
+        "items": [],
+        "dishes": []
+      },
+      "prop": {
+        "sprite": "anim:brewing_cask",
+        "fps": 4
+      },
+      "sources": [
+        {
+          "type": "shop",
+          "shop": "furnisher",
+          "price": 40
+        }
+      ],
+      "store": "furniture",
+      "weight": 0
+    },
+    "wash_tub": {
+      "name": "Wash tub",
+      "kind": "furniture",
+      "tags": [],
+      "value": 20,
+      "shelf_life_days": null,
+      "sprite": {
+        "sheet": "stations",
+        "frame": "wash_tub"
+      },
+      "made_by": [],
+      "used_in": {
+        "items": [],
+        "dishes": []
+      },
+      "prop": {
+        "sprite": "wash_tub",
+        "behavior": {
+          "type": "wash"
+        }
+      },
+      "sources": [
+        {
+          "type": "shop",
+          "shop": "furnisher",
+          "price": 20
+        }
+      ],
+      "store": "furniture",
+      "weight": 0
+    },
+    "pantry_shelf": {
+      "name": "Pantry shelf",
+      "kind": "furniture",
+      "tags": [],
+      "value": 22,
+      "shelf_life_days": null,
+      "sprite": {
+        "sheet": "stations",
+        "frame": "pantry_shelf"
+      },
+      "made_by": [],
+      "used_in": {
+        "items": [],
+        "dishes": []
+      },
+      "prop": {
+        "sprite": "pantry_shelf"
+      },
+      "sources": [
+        {
+          "type": "shop",
+          "shop": "furnisher",
+          "price": 22
+        }
+      ],
+      "store": "furniture",
+      "weight": 0
+    },
+    "plating_station": {
+      "name": "Plating station",
+      "kind": "furniture",
+      "tags": [],
+      "value": 30,
+      "shelf_life_days": null,
+      "sprite": {
+        "sheet": "plating",
+        "frame": "plating_station"
+      },
+      "made_by": [],
+      "used_in": {
+        "items": [],
+        "dishes": []
+      },
+      "prop": {
+        "sprite": "plating_station"
+      },
+      "sources": [
+        {
+          "type": "shop",
+          "shop": "furnisher",
+          "price": 30
+        }
+      ],
+      "store": "furniture",
+      "weight": 0
+    },
+    "barrel_stack": {
+      "name": "Stack of barrels",
+      "kind": "furniture",
+      "tags": [],
+      "value": 30,
+      "shelf_life_days": null,
+      "sprite": {
+        "sheet": "furniture",
+        "frame": "barrel_stack"
+      },
+      "made_by": [],
+      "used_in": {
+        "items": [],
+        "dishes": []
+      },
+      "prop": {
+        "sprite": "barrel_stack"
+      },
+      "sources": [
+        {
+          "type": "shop",
+          "shop": "furnisher",
+          "price": 30
+        }
+      ],
+      "store": "furniture",
+      "weight": 0
     }
   },
   "dishes": {
@@ -63184,21 +63929,47 @@
       "building": "house_red",
       "buys": [
         "armchair",
+        "bar_counter",
         "barrel",
+        "barrel_stack",
         "bed",
+        "bench_middle",
         "bookshelf",
+        "brewing_cask",
+        "cauldron",
+        "chair_down",
         "chest",
         "crate",
         "cupboard",
+        "cutting_board",
+        "deco_banner",
+        "deco_menu_board",
         "deco_painting",
         "deco_sconce",
+        "doormat",
         "floor_lamp",
+        "grill",
+        "hand_mill",
         "hearth",
         "keg",
+        "long_table_middle",
+        "mixing_table",
         "nightstand",
+        "oven",
+        "pantry_shelf",
+        "plating_station",
         "potted_plant",
         "rug",
-        "wardrobe"
+        "runner_middle",
+        "shelf_jars",
+        "stool",
+        "stove",
+        "table_1",
+        "table_2",
+        "table_4",
+        "wall_shelf",
+        "wardrobe",
+        "wash_tub"
       ],
       "market": false,
       "always": [
@@ -63280,6 +64051,136 @@
         {
           "item": "hearth",
           "price": 60,
+          "daily_qty": 3
+        },
+        {
+          "item": "table_1",
+          "price": 18,
+          "daily_qty": 3
+        },
+        {
+          "item": "table_2",
+          "price": 24,
+          "daily_qty": 3
+        },
+        {
+          "item": "table_4",
+          "price": 36,
+          "daily_qty": 3
+        },
+        {
+          "item": "chair_down",
+          "price": 8,
+          "daily_qty": 3
+        },
+        {
+          "item": "stool",
+          "price": 5,
+          "daily_qty": 6
+        },
+        {
+          "item": "bar_counter",
+          "price": 30,
+          "daily_qty": 3
+        },
+        {
+          "item": "long_table_middle",
+          "price": 26,
+          "daily_qty": 3
+        },
+        {
+          "item": "bench_middle",
+          "price": 12,
+          "daily_qty": 3
+        },
+        {
+          "item": "deco_banner",
+          "price": 12,
+          "daily_qty": 3
+        },
+        {
+          "item": "deco_menu_board",
+          "price": 10,
+          "daily_qty": 3
+        },
+        {
+          "item": "wall_shelf",
+          "price": 10,
+          "daily_qty": 3
+        },
+        {
+          "item": "shelf_jars",
+          "price": 14,
+          "daily_qty": 3
+        },
+        {
+          "item": "runner_middle",
+          "price": 8,
+          "daily_qty": 3
+        },
+        {
+          "item": "doormat",
+          "price": 4,
+          "daily_qty": 6
+        },
+        {
+          "item": "hand_mill",
+          "price": 25,
+          "daily_qty": 3
+        },
+        {
+          "item": "mixing_table",
+          "price": 25,
+          "daily_qty": 3
+        },
+        {
+          "item": "cutting_board",
+          "price": 15,
+          "daily_qty": 3
+        },
+        {
+          "item": "stove",
+          "price": 45,
+          "daily_qty": 3
+        },
+        {
+          "item": "grill",
+          "price": 40,
+          "daily_qty": 3
+        },
+        {
+          "item": "oven",
+          "price": 50,
+          "daily_qty": 3
+        },
+        {
+          "item": "cauldron",
+          "price": 35,
+          "daily_qty": 3
+        },
+        {
+          "item": "brewing_cask",
+          "price": 40,
+          "daily_qty": 3
+        },
+        {
+          "item": "wash_tub",
+          "price": 20,
+          "daily_qty": 3
+        },
+        {
+          "item": "pantry_shelf",
+          "price": 22,
+          "daily_qty": 3
+        },
+        {
+          "item": "plating_station",
+          "price": 30,
+          "daily_qty": 3
+        },
+        {
+          "item": "barrel_stack",
+          "price": 30,
           "daily_qty": 3
         }
       ],
@@ -63799,7 +64700,386 @@
           "daily_qty": 4
         }
       ]
+    },
+    "furniture": {
+      "stall": "Furniture Stall",
+      "shop": "Furniture Maker",
+      "shelf": 6,
+      "hours": [
+        7,
+        17
+      ],
+      "pool": [
+        {
+          "item": "bed",
+          "price": 40,
+          "daily_qty": 2
+        },
+        {
+          "item": "nightstand",
+          "price": 12,
+          "daily_qty": 2
+        },
+        {
+          "item": "wardrobe",
+          "price": 30,
+          "daily_qty": 2
+        },
+        {
+          "item": "chest",
+          "price": 18,
+          "daily_qty": 2
+        },
+        {
+          "item": "armchair",
+          "price": 22,
+          "daily_qty": 2
+        },
+        {
+          "item": "bookshelf",
+          "price": 20,
+          "daily_qty": 2
+        },
+        {
+          "item": "cupboard",
+          "price": 20,
+          "daily_qty": 2
+        },
+        {
+          "item": "table_1",
+          "price": 18,
+          "daily_qty": 2
+        },
+        {
+          "item": "table_2",
+          "price": 24,
+          "daily_qty": 2
+        },
+        {
+          "item": "table_4",
+          "price": 36,
+          "daily_qty": 2
+        },
+        {
+          "item": "chair_down",
+          "price": 8,
+          "daily_qty": 2
+        },
+        {
+          "item": "stool",
+          "price": 5,
+          "daily_qty": 2
+        },
+        {
+          "item": "bench_middle",
+          "price": 12,
+          "daily_qty": 2
+        },
+        {
+          "item": "long_table_middle",
+          "price": 26,
+          "daily_qty": 2
+        },
+        {
+          "item": "bar_counter",
+          "price": 30,
+          "daily_qty": 2
+        }
+      ]
+    },
+    "linens": {
+      "stall": "Linen Stall",
+      "shop": "Draper",
+      "shelf": 2,
+      "hours": [
+        7,
+        17
+      ],
+      "pool": [
+        {
+          "item": "pillow",
+          "price": 6,
+          "daily_qty": 4
+        },
+        {
+          "item": "bed_linens",
+          "price": 8,
+          "daily_qty": 4
+        }
+      ]
+    },
+    "supplies": {
+      "stall": "Sundries Stall",
+      "shop": "Chandler",
+      "shelf": 3,
+      "hours": [
+        7,
+        17
+      ],
+      "pool": [
+        {
+          "item": "candles",
+          "price": 3,
+          "daily_qty": 4
+        },
+        {
+          "item": "soap",
+          "price": 2,
+          "daily_qty": 4
+        },
+        {
+          "item": "pillow",
+          "price": 6,
+          "daily_qty": 4
+        }
+      ]
+    },
+    "home_goods": {
+      "stall": "Home Goods Stall",
+      "shop": "Home Goods",
+      "shelf": 6,
+      "hours": [
+        7,
+        17
+      ],
+      "pool": [
+        {
+          "item": "hand_mill",
+          "price": 25,
+          "daily_qty": 2
+        },
+        {
+          "item": "mixing_table",
+          "price": 25,
+          "daily_qty": 2
+        },
+        {
+          "item": "cutting_board",
+          "price": 15,
+          "daily_qty": 2
+        },
+        {
+          "item": "stove",
+          "price": 45,
+          "daily_qty": 2
+        },
+        {
+          "item": "grill",
+          "price": 40,
+          "daily_qty": 2
+        },
+        {
+          "item": "oven",
+          "price": 50,
+          "daily_qty": 2
+        },
+        {
+          "item": "cauldron",
+          "price": 35,
+          "daily_qty": 2
+        },
+        {
+          "item": "brewing_cask",
+          "price": 40,
+          "daily_qty": 2
+        },
+        {
+          "item": "wash_tub",
+          "price": 20,
+          "daily_qty": 2
+        },
+        {
+          "item": "pantry_shelf",
+          "price": 22,
+          "daily_qty": 2
+        },
+        {
+          "item": "plating_station",
+          "price": 30,
+          "daily_qty": 2
+        },
+        {
+          "item": "barrel",
+          "price": 12,
+          "daily_qty": 2
+        },
+        {
+          "item": "keg",
+          "price": 20,
+          "daily_qty": 2
+        },
+        {
+          "item": "barrel_stack",
+          "price": 30,
+          "daily_qty": 2
+        },
+        {
+          "item": "crate",
+          "price": 6,
+          "daily_qty": 2
+        }
+      ]
+    },
+    "decor": {
+      "stall": "Decor Stall",
+      "shop": "Decorator",
+      "shelf": 6,
+      "hours": [
+        7,
+        17
+      ],
+      "pool": [
+        {
+          "item": "deco_painting",
+          "price": 15,
+          "daily_qty": 2
+        },
+        {
+          "item": "deco_sconce",
+          "price": 8,
+          "daily_qty": 2
+        },
+        {
+          "item": "deco_banner",
+          "price": 12,
+          "daily_qty": 2
+        },
+        {
+          "item": "deco_menu_board",
+          "price": 10,
+          "daily_qty": 2
+        },
+        {
+          "item": "wall_shelf",
+          "price": 10,
+          "daily_qty": 2
+        },
+        {
+          "item": "shelf_jars",
+          "price": 14,
+          "daily_qty": 2
+        },
+        {
+          "item": "rug",
+          "price": 10,
+          "daily_qty": 2
+        },
+        {
+          "item": "runner_middle",
+          "price": 8,
+          "daily_qty": 2
+        },
+        {
+          "item": "doormat",
+          "price": 4,
+          "daily_qty": 2
+        },
+        {
+          "item": "potted_plant",
+          "price": 6,
+          "daily_qty": 2
+        },
+        {
+          "item": "floor_lamp",
+          "price": 14,
+          "daily_qty": 2
+        }
+      ]
+    },
+    "tableware": {
+      "stall": "Crockery Stall",
+      "shop": "Potter",
+      "shelf": 6,
+      "hours": [
+        7,
+        17
+      ],
+      "pool": [
+        {
+          "item": "wood_plate",
+          "price": 2,
+          "daily_qty": 4
+        },
+        {
+          "item": "clay_plate",
+          "price": 5,
+          "daily_qty": 4
+        },
+        {
+          "item": "pewter_plate",
+          "price": 10,
+          "daily_qty": 4
+        },
+        {
+          "item": "wood_bowl",
+          "price": 2,
+          "daily_qty": 4
+        },
+        {
+          "item": "clay_bowl",
+          "price": 5,
+          "daily_qty": 4
+        },
+        {
+          "item": "pewter_bowl",
+          "price": 10,
+          "daily_qty": 4
+        },
+        {
+          "item": "wood_mug",
+          "price": 2,
+          "daily_qty": 4
+        },
+        {
+          "item": "clay_mug",
+          "price": 5,
+          "daily_qty": 4
+        },
+        {
+          "item": "pewter_mug",
+          "price": 10,
+          "daily_qty": 4
+        },
+        {
+          "item": "wood_cutlery",
+          "price": 2,
+          "daily_qty": 4
+        },
+        {
+          "item": "iron_cutlery",
+          "price": 5,
+          "daily_qty": 4
+        },
+        {
+          "item": "pewter_cutlery",
+          "price": 10,
+          "daily_qty": 4
+        }
+      ]
     }
+  },
+  "shop_looks": {
+    "stall": [
+      "market_stall",
+      "market_stall_blue",
+      "market_stall_green",
+      "market_stall_yellow",
+      "market_stall_purple",
+      "market_stall_orange",
+      "market_stall_teal",
+      "market_stall_pink"
+    ],
+    "shop": [
+      "general_store",
+      "bakery",
+      "butcher",
+      "dairy",
+      "fishmonger",
+      "spice_shop",
+      "house_red",
+      "house_blue",
+      "house_green"
+    ]
   },
   "rooms": {
     "comforts": {

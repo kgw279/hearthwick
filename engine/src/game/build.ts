@@ -102,7 +102,7 @@ function wire(b: Behavior, content: Content, hooks: SceneHooks, art = ''): Wired
       return { interaction: () => ({ label: content.shop(b.shop).name, use: () => hooks.openShop(b.shop) }) };
     case 'custom_shop': {
       // a stall (the market stall's art) or a shop (a building), selling its theme's goods
-      const shop = content.customShop(b.id, b.theme, art === 'market_stall');
+      const shop = content.customShop(b.id, b.theme, art.startsWith('market_stall'));
       return { interaction: () => ({ label: content.shop(shop).name, use: () => hooks.openShop(shop) }) };
     }
     case 'pet':
