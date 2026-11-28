@@ -125,6 +125,8 @@ export class Editor {
   private time = 0;
   private readonly nudger = new Nudge(); // D-pad nudging (same feel as nudging a carried piece)
   private lastPainted = '';
+  /** A stroke is under way: painting needs a fresh press (not a button still held from choosing a brush). */
+  private stroking = false;
   /** Which brush size (BRUSHES): how many cells across a stroke paints. */
   private brushSize = 0;
   /** During a stroke: what changed (the room's structure, an outdoor map's size), to rebuild once after. */
@@ -177,6 +179,7 @@ export class Editor {
   }
 
   private togglePicker(): void {
+    this.stroking = false;
     if (this.held) return; // finish or cancel the move first
     this.picking = !this.picking;
     this.pickHover = -1;
@@ -344,6 +347,7 @@ export class Editor {
 
     if (pad) {
       if (this.tool === 'ground') {
+        if (!input.down('interact') && !input.down('cook')) this.stroking = false;
         if (input.pressed('interact') || input.pressed('cook')) this.startStroke();
         if (input.down('interact')) this.paint();
         else if (input.down('cook')) this.paint(true);
@@ -587,6 +591,7 @@ export class Editor {
     }
     const p = this.ghost();
     if (p.behavior?.type === 'storage' && !p.behavior.id) p.behavior = { ...p.behavior, id: this.newStorageId(p) };
+    if (p.behavior?.type === 'custom_shop' && !p.behavior.id) p.behavior = { ...p.behavior, id: this.newShopId() };
     this.layout.props.push(p);
     if (isPassage(p) && !p.behavior) return this.passageToNewRoom(p);
     this.changed('Placed');
@@ -617,6 +622,27 @@ export class Editor {
   /** A map was changed outside the editor (the player rearranging furniture): it needs saving. */
   markChanged(id: string): void {
     this.unsaved.add(id);
+  }
+
+  /** An id for a new custom shop or stall (its own stock), unique across every map: "<map>_shop_<n>". */
+  private newShopId(): string {
+    const used = new Set<string>();
+    for (const l of this.game.layouts.values()) for (const q of l.props) if (q.behavior?.type === 'custom_shop') used.add(q.behavior.id);
+    let n = 1;
+    while (used.has(`${this.layout.id}_shop_${n}`)) n++;
+    return `${this.layout.id}_shop_${n}`;
+  }
+
+  /** Step the theme of the custom shop under the cursor (d: 1 next, -1 previous); returns its name. */
+  private cycleTheme(index: number, d: number): string {
+    const p = this.layout.props[index];
+    if (p.behavior?.type !== 'custom_shop') return '';
+    const themes = Object.keys(this.game.content.themes);
+    const theme = themes[(themes.indexOf(p.behavior.theme) + d + themes.length) % themes.length];
+    this.history.record();
+    p.behavior = { ...p.behavior, theme };
+    this.changed(`Sells: ${theme}`);
+    return theme;
   }
 
   /** An id for a new container, unique across every map: "<map>_<art>_<n>". */
@@ -807,6 +833,7 @@ export class Editor {
   private startStroke(): void {
     this.lastPainted = '';
     this.strokeRecorded = false;
+    this.stroking = true;
   }
 
   private recordStroke(): void {
@@ -843,6 +870,7 @@ export class Editor {
 
   /** Paint (or erase) a brush's worth of cells round the cursor. */
   private paint(erase = false): void {
+    if (!this.stroking) return;
     const { size } = this.brushInfo;
     const key = `${size}:${Math.floor(this.cursor.x / size)},${Math.floor(this.cursor.y / size)}`;
     if (key === this.lastPainted) return;
@@ -1093,6 +1121,12 @@ export class Editor {
         { label: 'Redo', disabled: !this.history.canRedo, run: () => this.redo() },
         { label: 'Snap', note: snapName(this.snap), run: () => void this.cycleSnap(), cycle: (d) => this.cycleSnap(d) },
         { label: 'Brush size', note: `${this.brushCells}x${this.brushCells}`, run: () => void this.cycleBrush(), cycle: (d) => this.cycleBrush(d) },
+        ...(hit >= 0 && this.layout.props[hit].behavior?.type === 'custom_shop' ? [{
+          label: 'Shop theme',
+          note: (this.layout.props[hit].behavior as { theme: string }).theme,
+          run: () => void this.cycleTheme(hit, 1),
+          cycle: (d: number) => this.cycleTheme(hit, d),
+        }] : []),
         { label: 'Export as file', note: `${here}.json`, run: () => this.exportFile() },
         { label: 'New map', run: () => this.newMapMenu() },
         { label: 'Open map', run: () => this.openMenu() },
@@ -1290,6 +1324,7 @@ export class Editor {
     });
     window.addEventListener('mouseup', (e) => {
       if (e.button === 1) this.pan = null;
+      else this.stroking = false; // the stroke's done
     });
     canvas.addEventListener('mousedown', (e) => {
       if (!this.active) return;

@@ -63439,6 +63439,368 @@
     "honey_flapjacks",
     "dough_balls"
   ],
+  "shop_themes": {
+    "fish": {
+      "stall": "Fish Stall",
+      "shop": "Fishmonger",
+      "shelf": 3,
+      "hours": [
+        7,
+        17
+      ],
+      "pool": [
+        {
+          "item": "trout",
+          "price": 8,
+          "daily_qty": 4
+        },
+        {
+          "item": "trout_fillet",
+          "price": 10,
+          "daily_qty": 4
+        },
+        {
+          "item": "fish_stock",
+          "price": 10,
+          "daily_qty": 4
+        }
+      ]
+    },
+    "meat": {
+      "stall": "Meat Stall",
+      "shop": "Butcher",
+      "shelf": 4,
+      "hours": [
+        7,
+        17
+      ],
+      "pool": [
+        {
+          "item": "beef",
+          "price": 9,
+          "daily_qty": 4
+        },
+        {
+          "item": "venison",
+          "price": 10,
+          "daily_qty": 4
+        },
+        {
+          "item": "mutton",
+          "price": 8,
+          "daily_qty": 4
+        },
+        {
+          "item": "chicken",
+          "price": 7,
+          "daily_qty": 4
+        },
+        {
+          "item": "pork",
+          "price": 8,
+          "daily_qty": 4
+        },
+        {
+          "item": "bacon",
+          "price": 9,
+          "daily_qty": 4
+        },
+        {
+          "item": "sausage_meat",
+          "price": 8,
+          "daily_qty": 4
+        },
+        {
+          "item": "salt_beef",
+          "price": 14,
+          "daily_qty": 4
+        }
+      ]
+    },
+    "nuts": {
+      "stall": "Nut Stall",
+      "shop": "Nut Seller",
+      "shelf": 4,
+      "hours": [
+        7,
+        17
+      ],
+      "pool": [
+        {
+          "item": "acorns",
+          "price": 3,
+          "daily_qty": 4
+        },
+        {
+          "item": "toasted_nuts",
+          "price": 3,
+          "daily_qty": 4
+        },
+        {
+          "item": "chopped_nuts",
+          "price": 2,
+          "daily_qty": 4
+        },
+        {
+          "item": "nut_meal",
+          "price": 3,
+          "daily_qty": 4
+        }
+      ]
+    },
+    "grains": {
+      "stall": "Grain Stall",
+      "shop": "Grain Merchant",
+      "shelf": 4,
+      "hours": [
+        7,
+        17
+      ],
+      "pool": [
+        {
+          "item": "wheat",
+          "price": 3,
+          "daily_qty": 4
+        },
+        {
+          "item": "oats",
+          "price": 3,
+          "daily_qty": 4
+        },
+        {
+          "item": "flour",
+          "price": 6,
+          "daily_qty": 4
+        },
+        {
+          "item": "rolled_oats",
+          "price": 5,
+          "daily_qty": 4
+        },
+        {
+          "item": "toasted_oats",
+          "price": 3,
+          "daily_qty": 4
+        },
+        {
+          "item": "toasted_grain",
+          "price": 2,
+          "daily_qty": 4
+        }
+      ]
+    },
+    "dairy": {
+      "stall": "Dairy Stall",
+      "shop": "Dairy",
+      "shelf": 4,
+      "hours": [
+        7,
+        17
+      ],
+      "pool": [
+        {
+          "item": "milk",
+          "price": 4,
+          "daily_qty": 4
+        },
+        {
+          "item": "cheese",
+          "price": 6,
+          "daily_qty": 4
+        },
+        {
+          "item": "butter",
+          "price": 6,
+          "daily_qty": 4
+        },
+        {
+          "item": "clotted_cream",
+          "price": 8,
+          "daily_qty": 4
+        },
+        {
+          "item": "egg",
+          "price": 4,
+          "daily_qty": 4
+        }
+      ]
+    },
+    "produce": {
+      "stall": "Vegetable Stall",
+      "shop": "Greengrocer",
+      "shelf": 4,
+      "hours": [
+        7,
+        17
+      ],
+      "pool": [
+        {
+          "item": "potato",
+          "price": 3,
+          "daily_qty": 4
+        },
+        {
+          "item": "carrot",
+          "price": 3,
+          "daily_qty": 4
+        },
+        {
+          "item": "onion",
+          "price": 3,
+          "daily_qty": 4
+        },
+        {
+          "item": "tomato",
+          "price": 4,
+          "daily_qty": 4
+        },
+        {
+          "item": "cress",
+          "price": 3,
+          "daily_qty": 4
+        },
+        {
+          "item": "mushroom",
+          "price": 5,
+          "daily_qty": 4
+        }
+      ]
+    },
+    "fruit": {
+      "stall": "Fruit Stall",
+      "shop": "Fruiterer",
+      "shelf": 2,
+      "hours": [
+        7,
+        17
+      ],
+      "pool": [
+        {
+          "item": "apple",
+          "price": 5,
+          "daily_qty": 4
+        },
+        {
+          "item": "berries",
+          "price": 3,
+          "daily_qty": 4
+        }
+      ]
+    },
+    "herbs": {
+      "stall": "Herb & Spice Stall",
+      "shop": "Spice Merchant",
+      "shelf": 4,
+      "hours": [
+        7,
+        17
+      ],
+      "pool": [
+        {
+          "item": "herbs",
+          "price": 3,
+          "daily_qty": 4
+        },
+        {
+          "item": "salt",
+          "price": 2,
+          "daily_qty": 4
+        },
+        {
+          "item": "peppercorns",
+          "price": 4,
+          "daily_qty": 4
+        },
+        {
+          "item": "ember_pepper",
+          "price": 12,
+          "daily_qty": 4
+        }
+      ]
+    },
+    "bakery": {
+      "stall": "Bread Stall",
+      "shop": "Baker",
+      "shelf": 4,
+      "hours": [
+        7,
+        17
+      ],
+      "pool": [
+        {
+          "item": "bread_loaf",
+          "price": 8,
+          "daily_qty": 4
+        },
+        {
+          "item": "bread_rolls",
+          "price": 9,
+          "daily_qty": 4
+        },
+        {
+          "item": "flatbread",
+          "price": 6,
+          "daily_qty": 4
+        },
+        {
+          "item": "scones",
+          "price": 6,
+          "daily_qty": 4
+        },
+        {
+          "item": "oatcakes",
+          "price": 8,
+          "daily_qty": 4
+        },
+        {
+          "item": "crackers",
+          "price": 4,
+          "daily_qty": 4
+        }
+      ]
+    },
+    "sweets": {
+      "stall": "Sweet Stall",
+      "shop": "Confectioner",
+      "shelf": 4,
+      "hours": [
+        7,
+        17
+      ],
+      "pool": [
+        {
+          "item": "honey",
+          "price": 7,
+          "daily_qty": 4
+        },
+        {
+          "item": "honey_syrup",
+          "price": 6,
+          "daily_qty": 4
+        },
+        {
+          "item": "shortbread",
+          "price": 9,
+          "daily_qty": 4
+        },
+        {
+          "item": "honey_flapjacks",
+          "price": 7,
+          "daily_qty": 4
+        },
+        {
+          "item": "meringues",
+          "price": 5,
+          "daily_qty": 4
+        },
+        {
+          "item": "granola",
+          "price": 6,
+          "daily_qty": 4
+        }
+      ]
+    }
+  },
   "rooms": {
     "comforts": {
       "two_pillows": {

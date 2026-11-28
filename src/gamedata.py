@@ -376,6 +376,8 @@ def build():
         # straight over the counter; at the tables they order anything
         'bar': {'snacks': BAR_SNACKS, 'max_components': 1},
         'snacks': SNACKS,
+        # themes for the custom shops and stalls placed in maps (content_shops.py)
+        'shop_themes': content_shops.themes(items, shops),
         # guest rooms: what a room needs, and the comforts a guest staying the night may ask for
         'rooms': content_rooms.data(),
         'rules': {'odd_tag': D.ODD_RULE,

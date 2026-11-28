@@ -97,10 +97,14 @@ export function buildPalette(assets: Assets, content: Content): Category[] {
     if (standing.length) out.push({ name: g.name, items: standing });
     if (g.name === 'Furniture') out.push({ name: 'Decor', items: decor });
   }
-  // pieces that do something, made from art kept in other sheets: the town well (draws water)
-  out.find((c) => c.name === 'Town')?.items.push({
-    name: 'well', prop: { sprite: 'water_well_ready', x: 0, y: 0, collider: 'well', behavior: { type: 'draw_water' } },
-  });
+  // pieces that do something, made from art kept in other sheets: the town well (draws water); a
+  // custom stall and shop (themed in the editor: "Shop theme"; given their own id when placed)
+  const theme = Object.keys(content.themes)[0];
+  out.find((c) => c.name === 'Town')?.items.push(
+    { name: 'well', prop: { sprite: 'water_well_ready', x: 0, y: 0, collider: 'well', behavior: { type: 'draw_water' } } },
+    { name: 'custom stall', prop: { sprite: 'market_stall', x: 0, y: 0, collider: 'market_stall', behavior: { type: 'custom_shop', id: '', theme } } },
+    { name: 'custom shop', prop: { sprite: 'general_store', x: 0, y: 0, ...BUILDING, behavior: { type: 'custom_shop', id: '', theme } } },
+  );
   // people to talk to: each character and guest, standing (their line is set in the map file)
   const people = ['characters', 'guests'].flatMap((n) => bySheet.get(n)?.frames.filter((f) => f.endsWith('_down_idle')) ?? []);
   out.push({

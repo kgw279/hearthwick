@@ -2,7 +2,7 @@
  * Maps fit what's built. An interior's grids are only as big as its walls and floor: building past an
  * edge grows them, and clearing what's at an edge shrinks them, so the room is always framed (and in
  * play, centred) on what's actually there. An outdoor map has no bounds either: painting or placing past
- * its edge grows it (with grass). Growing or shrinking at the top or left moves everything on the map
+ * its edge grows it, with nothing (unpainted) in between, so only what's painted is there. Growing or shrinking at the top or left moves everything on the map
  * with it (pieces, spawns, exits), by whole 32px cells.
  */
 import type { Layout } from '../world/layout';
@@ -59,7 +59,7 @@ export function growRoom(l: Layout, x0: number, y0: number, x1: number, y1: numb
   return { dx: left, dy: top };
 }
 
-/** Make an outdoor map cover 32px cells (x0, y0)-(x1, y1), with grass. */
+/** Make an outdoor map cover 32px cells (x0, y0)-(x1, y1), the new cells empty (nothing painted). */
 export function growTiles(l: Layout, x0: number, y0: number, x1: number, y1: number): Shift {
   const g = l.ground;
   if (g.type !== 'tiles') throw new Error(`${l.id} is not outdoors`);
@@ -72,9 +72,9 @@ export function growTiles(l: Layout, x0: number, y0: number, x1: number, y1: num
   if (!left && !top && !right && !bottom) return { dx: 0, dy: 0 };
   const nw = (w + left + right) * 2;
   g.rows = [
-    ...Array.from({ length: top * 2 }, () => '.'.repeat(nw)),
-    ...g.rows.map((r) => '.'.repeat(left * 2) + r + '.'.repeat(right * 2)),
-    ...Array.from({ length: bottom * 2 }, () => '.'.repeat(nw)),
+    ...Array.from({ length: top * 2 }, () => '-'.repeat(nw)),
+    ...g.rows.map((r) => '-'.repeat(left * 2) + r + '-'.repeat(right * 2)),
+    ...Array.from({ length: bottom * 2 }, () => '-'.repeat(nw)),
   ];
   shiftContent(l, left, top);
   return { dx: left, dy: top };

@@ -26,3 +26,37 @@ HOURS = {'mill': (6, 16), 'grocer': (7, 18), 'dairy': (6, 15), 'butcher': (7, 17
 # the market square's stalls: each its own shop, with its own goods out (the same kind of pool)
 STALLS = {'market': 'West Market Stall', 'market_east': 'East Market Stall'}
 MARKUP = 1.5                                   # a pool extra's price: its worth, marked up
+
+
+# Themes for the custom shops and stalls a map can place (editor: "custom stall" / "custom shop", then
+# "Shop theme"): each placed one sells a handful of its theme's goods at a time, restocked each morning, and
+# buys them back. A theme's goods are listed here; anything missing from the game is skipped.
+#   theme: (stall name, shop name, goods)
+THEMES = {
+    'fish': ('Fish Stall', 'Fishmonger', ['trout', 'trout_fillet', 'fish_stock']),
+    'meat': ('Meat Stall', 'Butcher', ['beef', 'venison', 'mutton', 'chicken', 'pork', 'bacon', 'sausage_meat', 'salt_beef']),
+    'nuts': ('Nut Stall', 'Nut Seller', ['acorns', 'toasted_nuts', 'chopped_nuts', 'nut_meal']),
+    'grains': ('Grain Stall', 'Grain Merchant', ['wheat', 'oats', 'flour', 'rolled_oats', 'toasted_oats', 'toasted_grain']),
+    'dairy': ('Dairy Stall', 'Dairy', ['milk', 'cheese', 'butter', 'clotted_cream', 'egg']),
+    'produce': ('Vegetable Stall', 'Greengrocer', ['potato', 'carrot', 'onion', 'tomato', 'cress', 'mushroom']),
+    'fruit': ('Fruit Stall', 'Fruiterer', ['apple', 'berries']),
+    'herbs': ('Herb & Spice Stall', 'Spice Merchant', ['herbs', 'salt', 'peppercorns', 'ember_pepper']),
+    'bakery': ('Bread Stall', 'Baker', ['bread_loaf', 'bread_rolls', 'flatbread', 'scones', 'oatcakes', 'crackers']),
+    'sweets': ('Sweet Stall', 'Confectioner', ['honey', 'honey_syrup', 'shortbread', 'honey_flapjacks', 'meringues', 'granola']),
+}
+THEME_SHELF = 4          # goods out at a time
+THEME_HOURS = (7, 17)
+
+
+def themes(items, shops):
+    """The themes, ready for the engine: each with its names, its goods (priced as the town's shops price
+    them, or at their worth), how many are out at a time, and its hours."""
+    price = {e['item']: e['price'] for s in shops.values() for e in s.get('pool', []) + s.get('always', [])}
+    out = {}
+    for tid, (stall, shop, goods) in THEMES.items():
+        have = [g for g in goods if g in items]
+        out[tid] = {
+            'stall': stall, 'shop': shop, 'shelf': min(THEME_SHELF, len(have)), 'hours': list(THEME_HOURS),
+            'pool': [{'item': g, 'price': price.get(g, max(1, items[g]['value'])), 'daily_qty': 4} for g in have],
+        }
+    return out

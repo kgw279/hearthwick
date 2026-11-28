@@ -68,6 +68,12 @@ export interface ShopData {
 }
 
 /**
+ * A theme for the custom shops and stalls a map places (fish, meat, grains...): what it's called as a stall
+ * and as a shop, its goods, how many are out at a time, its hours.
+ */
+export interface ShopTheme { stall: string; shop: string; pool: StockEntry[]; shelf: number; hours: [number, number] }
+
+/**
  * A comfort a guest staying the night may ask for in their room: a piece of furniture there (by art
  * name), or something kept in the bed or anywhere in the room (used up, if `uses`).
  */
@@ -91,6 +97,8 @@ export class Content {
   /** Ingredients and prepared items, plus dishes (a bag can hold either). */
   readonly items: Record<string, ItemData>;
   readonly shops: Record<string, ShopData>;
+  /** Themes for custom shops and stalls. */
+  readonly themes: Record<string, ShopTheme>;
   readonly forageNodes: Record<string, ForageNodeData>;
   /** Forage spots' names, by id ("Sunny Meadow"). */
   readonly spotNames: Record<string, string>;
@@ -116,6 +124,7 @@ export class Content {
       ...Object.fromEntries(Object.entries(dishes).map(([id, d]) => [id, { ...d, kind: 'dish' }])),
     };
     this.shops = data.shops as Record<string, ShopData>;
+    this.themes = data.shop_themes as Record<string, ShopTheme>;
     this.forageNodes = data.forage_nodes as Record<string, ForageNodeData>;
     this.spotNames = Object.fromEntries(Object.entries(data.forage_spots as Record<string, { name: string }>).map(([k, v]) => [k, v.name]));
     this.economy = data.economy as Economy;
@@ -222,6 +231,20 @@ export class Content {
   /** What a shop pays the player for one of an item. */
   sellPrice(id: string): number {
     return Math.max(1, Math.round(this.item(id).value * this.economy.sell_ratio));
+  }
+
+  /**
+   * A custom shop or stall placed in a map (its own id) with a theme: made a shop like any other (its own
+   * stock, under "<id>:<theme>", so a new theme is a fresh start). Returns the shop's id.
+   */
+  customShop(id: string, theme: string, stall: boolean): string {
+    const t = this.themes[theme];
+    if (!t) throw new Error(`Unknown shop theme "${theme}"`);
+    const key = `${id}:${theme}`;
+    const shop = (this.shops[key] ??= { name: '', building: null, buys: t.pool.map((e) => e.item), market: stall, pool: t.pool, always: [], shelf: t.shelf, hours: t.hours });
+    shop.name = stall ? t.stall : t.shop; // the art says which (a stall, or a shop)
+    shop.market = stall;
+    return key;
   }
 
   shop(id: string): ShopData {

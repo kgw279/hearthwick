@@ -38,6 +38,8 @@ export type Behavior =
   | { type: 'wash' }
   /** The inn's hearth: guests wait by it, and the player can sit by it a while (pass the time). */
   | { type: 'hearth' }
+  /** A shop or market stall of the map's own (custom): its own id (its stock), and what it sells (a theme). */
+  | { type: 'custom_shop'; id: string; theme: string }
   /** A plaque by a guest room's door: the room's map, and the name the player gave it. */
   | { type: 'plaque'; room: string; name?: string };
 
@@ -100,6 +102,7 @@ export const GROUND_CHARS: Record<LayoutGround['type'], GroundBrush[]> = {
     { ch: 'r', name: 'Rock wall', sample: 'cliff_face', fine: true },
     { ch: 'k', name: 'Earth bank', sample: 'cliff_earth', fine: true },
     { ch: 'e', name: 'Earth wall', sample: 'cliff_wall', fine: true },
+    { ch: '-', name: 'Clear', sample: '', fine: true },
   ],
   room: [
     { ch: 'w', name: 'Wood floor', sample: 'floor_wood_flagstone_00', fine: true },
@@ -113,7 +116,7 @@ export const GROUND_CHARS: Record<LayoutGround['type'], GroundBrush[]> = {
 };
 
 /** Characters allowed in each grid. */
-const TILE_CHARS = new Set(['.', 'd', 'f', 'c', 's', 'w', 'r', 'k', 'e']);
+const TILE_CHARS = new Set(['.', 'd', 'f', 'c', 's', 'w', 'r', 'k', 'e', '-']);
 const STRUCTURE_CHARS = new Set(['.', 'f', 'W', 'I', 'S', 'J']);
 const FLOOR_CHARS = new Set(['w', 's']);
 
@@ -122,7 +125,7 @@ const FACINGS = new Set(['down', 'up', 'left', 'right']);
 const BEHAVIOR_FIELDS: Record<Behavior['type'], Record<string, 's' | 's?' | 'n' | 'contents?'>> = {
   talk: { who: 's', line: 's' }, read: { text: 's' }, enter: { to: 's', spawn: 's' }, shop: { shop: 's' }, market: { shop: 's' },
   pet: {}, draw_water: {}, forage: { node: 's' }, fish: { item: 's' }, stairs: { to: 's' }, door: { to: 's' },
-  storage: { id: 's', slots: 'n', contents: 'contents?' }, wash: {}, hearth: {}, plaque: { room: 's', name: 's?' },
+  storage: { id: 's', slots: 'n', contents: 'contents?' }, wash: {}, hearth: {}, custom_shop: { id: 's', theme: 's' }, plaque: { room: 's', name: 's?' },
 };
 const PROP_KEYS = new Set(['sprite', 'x', 'y', 'layer', 'rot', 'collider', 'depth', 'fps', 'sortOffset', 'use', 'behavior']);
 

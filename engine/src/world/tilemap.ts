@@ -5,6 +5,7 @@
  *   .  grass   d  dirt (roads, paths)   f  farmland   c  cobblestone   s  town-square pavers   w  water
  *   r  rock wall (a retaining wall of stone)   k  earth bank (a natural wall of soil and stones)
  *   e  earth wall (a cliff of the land: a raised level, its grass or dirt lip hanging over a shaded face)
+ *   -  nothing (not yet built: the map is only what's painted, and its edges blend into the dark)
  *
  * Terrain is layered, bottom to top: grass, dirt, farmland, cobble, pavers, water, rock, bank, earth wall. Each terrain's shape comes
  * from its painted cells (see field.ts): one cell is a narrow-path-sized patch, and painting more
@@ -43,9 +44,11 @@ const WATER = 5;
 const ROCK = 6;
 const BANK = 7;
 const CLIFF = 8;
-/** Rock walls, earth banks and earth walls: everything from ROCK up stands up out of the ground. */
+/** Nothing: unpainted (shown as the dark beyond, and not walkable). */
+const VOID = 9;
+/** Rock walls, earth banks and earth walls stand up out of the ground. */
 const WALL_CHS = new Set(['r', 'k', 'e']);
-const isWall = (t: number) => t >= ROCK;
+const isWall = (t: number) => t >= ROCK && t <= CLIFF;
 /** Rows of a wall's column that show its top (the ground painted there) before its face begins. */
 const ROCK_TOP = 7;
 /** How dark the shade at the foot of rock is (multiplies the ground's colour). */
@@ -54,7 +57,7 @@ const SHADE = 0.7;
 const FACE_DEPTH = 24;
 const CLIFF_SHADOW = 6;
 /** Walking speed on each layer (1 = dirt). */
-const SPEED = [0.8, 1, 0.8, 1.25, 1.25, 1, 1, 1, 1];
+const SPEED = [0.8, 1, 0.8, 1.25, 1.25, 1, 1, 1, 1, 1];
 const LAYERS: Array<{ ch: string; layer: number; wobble: number }> = [
   { ch: 'd', layer: DIRT, wobble: 0.22 },
   { ch: 'f', layer: FARM, wobble: 0.04 },
@@ -64,6 +67,7 @@ const LAYERS: Array<{ ch: string; layer: number; wobble: number }> = [
   { ch: 'r', layer: ROCK, wobble: 0.03 }, // laid stone: near-straight
   { ch: 'k', layer: BANK, wobble: 0.22 }, // natural: it wanders
   { ch: 'e', layer: CLIFF, wobble: 0.12 }, // the land's own edge: gently uneven
+  { ch: '-', layer: VOID, wobble: 0.18 }, // the edge of what's built: natural
 ];
 
 function rgb(hex: string): [number, number, number] {
@@ -174,11 +178,11 @@ export class TileMap implements Ground {
     const groundAt = (i: number, j: number): string => {
       let k = j;
       while (k >= 0 && WALL_CHS.has(this.rows[k][i])) k--;
-      return k >= 0 ? this.rows[k][i] : '.';
+      return k >= 0 && this.rows[k][i] !== '-' ? this.rows[k][i] : '.'; // (nothing above: grass on top)
     };
     const tests = LAYERS.map((l) => ({
       ...l,
-      is: isWall(l.layer) ? (i: number, j: number) => this.rows[j][i] === l.ch : (i: number, j: number) => groundAt(i, j) === l.ch,
+      is: isWall(l.layer) || l.layer === VOID ? (i: number, j: number) => this.rows[j][i] === l.ch : (i: number, j: number) => groundAt(i, j) === l.ch,
     }));
     for (let py = Y0; py < Y1; py++) {
       for (let px = X0; px < X1; px++) {
@@ -238,6 +242,10 @@ export class TileMap implements Ground {
     for (let y = y0; y < y1; y++) {
       for (let x = x0; x < x1; x++) {
         const i = y * W + x;
+        if (top[i] === VOID) {
+          out[i * 4 + 3] = 0; // nothing here (yet): the dark beyond shows
+          continue;
+        }
         // off the map a pixel continues as itself, so no edges are drawn along the map border
         const raw = (px: number, py: number) => (px < 0 || py < 0 || px >= W || py >= H ? top[i] : top[py * W + px]);
         // what shows at a pixel: a wall's top is the ground under it, its face is the wall
@@ -307,7 +315,8 @@ export class TileMap implements Ground {
         } else {
           src = hash2(tx + 7, ty + 3) % 19 === 0 ? kit.bases.flowers : kit.bases.grass[v];
           const near = (t: number) => t !== GRASS && t !== WATER;
-          if (near(down) || near(left) || near(right)) col = e.grass_fringe;
+          // (no fringe along an earth wall's top: the grass runs on over its edge as the lip)
+          if ((near(down) && down !== CLIFF) || near(left) || near(right)) col = e.grass_fringe;
         }
         const o = i * 4;
         const k = shadeK;

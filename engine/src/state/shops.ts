@@ -61,9 +61,15 @@ export class Shops {
     return got;
   }
 
+  /** A shop's state: a custom shop (made after the game started) is stocked on its first visit. */
   private state(shop: string): ShopState {
-    const s = this.shops.get(shop);
-    if (!s) throw new Error(`Unknown shop "${shop}"`);
+    let s = this.shops.get(shop);
+    if (!s) {
+      this.content.shop(shop); // (an unknown shop is an error)
+      s = { shelf: [], checked: this.clock.minutes, day: this.clock.day };
+      this.restock(shop, s);
+      this.shops.set(shop, s);
+    }
     return s;
   }
 
