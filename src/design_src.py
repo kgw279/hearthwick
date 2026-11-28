@@ -219,7 +219,7 @@ SHOPS = {   # shop id: (name, [(item, price)], building sprite or None)
     'butcher': ("Hollin's Butchery", [('beef', 9), ('venison', 10), ('mutton', 8)], 'butcher'),
     'fish': ('The Fishmonger', [('trout', 8), ('fillet', 10), ('fishstock', 10)], None),
     'spice': ("Zephra's Spices", [('pepper', 12), ('honey', 7)], None),
-    'market': ('Market Square', 'rotating', 'market_stall'),
+    'market': ('Market Square', 'rotating', 'market_stall_red_down'),
 }
 MARKET_POOL = ['egg', 'onion', 'tomato', 'potato', 'carrot', 'honey', 'cheese', 'milk', 'apple', 'berries', 'mushroom',
                'pepper', 'nuts', 'herbs', 'cress', 'wheat', 'flour', 'beef', 'trout']

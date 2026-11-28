@@ -243,11 +243,6 @@ def inn():
     # barrels by the wall
     s.rect(7, 55, 9, 58, 'B'); s.rect(7, 56, 9, 56, 'S'); s.rect(7, 55, 9, 55, 'b')
     s.outline()
-    sh = Sprite(64, 64); sh.rect(5, 61, 60, 62, 'K'); sh.rect(8, 63, 58, 63, 'K')
-    for y in range(64):
-        for x in range(64):
-            if s.px[y][x] is None and sh.px[y][x]:
-                s.px[y][x] = 'K'
     return s
 
 # =====================================================================

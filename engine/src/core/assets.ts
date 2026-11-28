@@ -29,7 +29,6 @@ export interface TerrainData {
     dirt_lip: string; grass_fringe: string; bank: string; bank_low: string; foam: string; shallows: string;
     cobble_kerb: string; pavers_kerb: string; flagstone_edge: string; rock_outline: string; rock_ledge: string; rock_shadow: string;
     wall_outline: string; wall_light: string; wall_grass_lip: string; wall_dirt_lip: string; wall_under_lip: string;
-    deck_outline: string; deck_rail_dark: string; deck_rail: string; deck_rail_light: string; deck_edge: string;
   };
   /** Plain interior floor textures. */
   floors: { wood: string; stone: string };

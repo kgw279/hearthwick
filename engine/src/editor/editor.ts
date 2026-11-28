@@ -42,13 +42,15 @@ import { unwrapWalls, wallNear, wrapWalls } from '../world/room';
 import { drawSlot } from '../ui/items';
 import { Nav } from '../ui/screen';
 import { Menu, type MenuPage } from './menu';
-import { buildPalette, variantsOf, type Category, type PaletteItem, type Variant } from './palette';
+import { buildPalette, EXIT_ART, pieceKey, variantsOf, type Category, type PaletteItem, type Variant } from './palette';
 import { blankInterior, blankOutdoor, UNLINKED } from './templates';
 import { Customize, type Customization } from './customize';
 import { validate, type Issue } from './validate';
 import { History } from './history';
+import { keepDrafts, restoreDrafts } from './drafts';
+import { exitArea, linkExit } from './exits';
 import { growRoom, growTiles, trimRoom, type Shift } from './roomfit';
-import { canTurnFreely, normalise, turn } from '../world/turn';
+import { canTurnFreely, facingOf, normalise, turn, withFacing } from '../world/turn';
 import { blankRoom, ensureWayBack, isPassage, passageKind, roomNameFor, size } from './passages';
 
 type Tool = 'props' | 'ground';
@@ -132,8 +134,8 @@ export class Editor {
   private searchSel = 0;
   /** The window for a custom shop's theme and look, while it's open. */
   private customizing: Customize | null = null;
-  /** Each piece with variants (by its art): all the looks it can take. */
-  private readonly variants: Map<string, Variant[]>;
+  /** Each piece with variants (by its key, see pieceKey): its family's name and all its variants. */
+  private readonly variants: Map<string, { name: string; variants: Variant[] }>;
   /** A stroke is under way: painting needs a fresh press (not a button still held from choosing a brush). */
   private stroking = false;
   /** Which brush size (BRUSHES): how many cells across a stroke paints. */
@@ -160,6 +162,10 @@ export class Editor {
     this.itemIndex = this.palette.map(() => 0);
     this.variants = variantsOf(this.palette);
     this.history = new History(game.layouts, this.unsaved);
+    // maps made or changed and not yet saved, kept in the browser as you work (see drafts.ts)
+    const drafts = restoreDrafts(game.layouts, this.unsaved, this.renamedFrom);
+    if (drafts.length) console.info(`Editor drafts restored: ${drafts.join(', ')}`);
+    window.addEventListener('beforeunload', () => this.keep());
     this.listenMouse(game.renderer.ctx.canvas);
     this.listenSearch();
     this.listenKeys();
@@ -167,6 +173,105 @@ export class Editor {
 
   private get layout(): Layout {
     return this.game.layouts.get(this.game.scene.id)!;
+  }
+
+  /** What was last written to the drafts (so unchanged maps aren't written again). */
+  private kept = '';
+  private keepIn = 0;
+
+  /** Keep the unsaved maps as drafts in the browser. */
+  private keep(): void {
+    this.kept = keepDrafts(this.game.layouts, this.unsaved, this.renamedFrom, this.kept);
+  }
+
+  // ------------------------------------------------------------------ exits
+
+  /** Where an exit being painted started (the cursor when the button went down). */
+  private exitDrag: { x: number; y: number } | null = null;
+
+  /** Whether the piece in hand is the exit (painted as an area, not placed). */
+  private get exitInHand(): boolean {
+    return this.tool === 'props' && !this.held && this.palette[this.cat].items[this.itemIndex[this.cat]]?.prop.sprite === EXIT_ART;
+  }
+
+  /** The exit painted so far: whole 16px cells from where it started to the cursor. */
+  private exitRect(): Rect {
+    const a = this.exitDrag ?? this.cursor;
+    const b = this.cursor;
+    const x0 = Math.floor(Math.min(a.x, b.x) / CELL) * CELL;
+    const y0 = Math.floor(Math.min(a.y, b.y) / CELL) * CELL;
+    const x1 = (Math.floor(Math.max(a.x, b.x) / CELL) + 1) * CELL;
+    const y1 = (Math.floor(Math.max(a.y, b.y) / CELL) + 1) * CELL;
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  }
+
+  /** The exit under the cursor in this map, or -1. */
+  private exitAtCursor(): number {
+    const { x, y } = this.cursor;
+    return this.layout.exits.findIndex((e) => {
+      const a = exitArea(e);
+      return x >= a.x && y >= a.y && x < a.x + a.w && y < a.y + a.h;
+    });
+  }
+
+  /** The exit's been painted to size: choose where it leads. */
+  private finishExit(): void {
+    if (!this.exitDrag) return;
+    const area = this.exitRect();
+    this.exitDrag = null;
+    this.menu.show(this.exitMenu(area));
+  }
+
+  /** Where an exit (painted at `area`, or the one there already) can lead: any map, drafts too, or a new one. */
+  private exitMenu(area: Rect): MenuPage {
+    const here = this.layout.id;
+    const maps = [...this.game.layouts.keys()].filter((id) => id !== here).sort();
+    return {
+      title: 'Exit leads to',
+      items: [
+        ...(['outdoor', 'interior'] as const).map((kind) => ({
+          label: `New ${kind} map...`,
+          note: 'name it, then build it',
+          run: () => this.menu.ask({
+            title: `Name the new ${kind} map`, value: '', allowed: /[a-z0-9_]/,
+            done: (id) => {
+              if (!this.validId(id)) return;
+              this.history.record();
+              this.game.layouts.set(id, kind === 'interior' ? blankInterior(id) : blankOutdoor(id));
+              this.unsaved.add(id);
+              this.makeExit(area, id);
+              this.openMap(id);
+              this.selectTab(0);
+              this.say(`New map ${id}: its way back is yours to paint (the exit piece)`);
+            },
+          }),
+        })),
+        ...maps.map((id) => ({
+          label: id,
+          note: (this.unsaved.has(id) ? 'draft  ' : '') + (this.game.layouts.get(id)!.ground.type === 'room' ? 'interior' : 'outdoor'),
+          run: () => {
+            this.history.record();
+            this.makeExit(area, id);
+          },
+        })),
+      ],
+    };
+  }
+
+  /** Make the area an exit to map `to` (see exits.ts), both maps marked changed. */
+  private makeExit(area: Rect, to: string): void {
+    const there = this.game.layouts.get(to)!;
+    linkExit(this.layout, there, area);
+    this.unsaved.add(to);
+    this.game.forgetScene(to);
+    this.changed(`Exit to ${to}`);
+  }
+
+  private deleteExit(i: number): void {
+    this.history.record();
+    const [e] = this.layout.exits.splice(i, 1);
+    delete this.layout.spawns[`from_${e.to}`];
+    this.changed(`Exit to ${e.to} removed`);
   }
 
   toggle(): void {
@@ -414,10 +519,15 @@ export class Editor {
       } else {
         if (input.pressed('interact')) this.primary();
         if (input.pressed('cook')) this.remove();
+        if (this.exitDrag && !input.down('interact')) this.finishExit();
       }
     }
 
     if (this.checkIn > 0 && (this.checkIn -= dt) <= 0) this.check();
+    if ((this.keepIn -= dt) <= 0) {
+      this.keepIn = 1;
+      this.keep();
+    }
   }
 
   /**
@@ -634,6 +744,10 @@ export class Editor {
   }
 
   private primary(): void {
+    if (this.exitInHand) {
+      this.exitDrag = { x: this.cursor.x, y: this.cursor.y }; // painted to size: finished on letting go
+      return;
+    }
     this.coverCursor();
     if (this.held) {
       this.layout.props.splice(this.held.from, 0, this.ghost());
@@ -670,6 +784,11 @@ export class Editor {
   }
 
   private remove(): void {
+    if (this.exitInHand) {
+      const e = this.exitAtCursor();
+      if (e >= 0) this.deleteExit(e);
+      return;
+    }
     if (this.held) {
       if (this.lastHearth(this.held.prop)) return this.say('The inn needs a hearth: guests wait by it');
       this.held = null; // already out of the layout (the pick-up was recorded)
@@ -700,14 +819,35 @@ export class Editor {
 
   /** A piece with something to choose: a custom shop piece (what it sells, its look), or one with variants. */
   private customizable(p: PlacedProp): boolean {
-    return p.behavior?.type === 'custom_shop' || (this.variants.get(String(p.sprite))?.length ?? 0) > 1;
+    return p.behavior?.type === 'custom_shop' || (this.variants.get(pieceKey(p))?.variants.length ?? 0) > 1;
+  }
+
+  /** The words a piece says or shows (a sign's text, a person's line), or null if it has none. */
+  private wordsOf(p: PlacedProp): string | null {
+    const b = p.behavior;
+    return b?.type === 'read' ? b.text : b?.type === 'talk' ? b.line : null;
+  }
+
+  /** Type a piece's words: a sign's text, or what a person says. */
+  private editText(index: number): void {
+    const p = this.layout.props[index];
+    const b = p.behavior;
+    if (b?.type !== 'read' && b?.type !== 'talk') return;
+    this.menu.ask({
+      title: b.type === 'read' ? 'What the sign says' : `What ${b.who} says`, value: this.wordsOf(p)!, allowed: /^[ -~]$/, text: true,
+      done: (t) => {
+        this.history.record();
+        p.behavior = b.type === 'read' ? { ...b, text: t } : { ...b, line: t };
+        this.changed('Text changed');
+      },
+    });
   }
 
   /** What a customizable piece is now, for the menu: what it sells, or its look. */
   private customNote(p: PlacedProp): string {
     const b = p.behavior;
     if (b?.type === 'custom_shop') return b.themes.length > 1 ? `${b.themes.length} kinds` : this.game.content.themes[b.themes[0]].shop;
-    return this.variants.get(String(p.sprite))?.find((v) => v.sprite === p.sprite)?.label ?? '';
+    return this.variants.get(pieceKey(p))?.variants.find((v) => v.key === pieceKey(p))?.label ?? '';
   }
 
   /** Open the Customize window for a placed piece. */
@@ -717,9 +857,9 @@ export class Editor {
     const { content, assets } = this.game;
     const title = p.behavior?.type === 'custom_shop'
       ? content.pieces[content.shopKind(String(p.sprite))].name
-      : this.palette.flatMap((c) => c.items).find((it) => it.variants?.some((v) => v.sprite === p.sprite))?.name ?? label(p);
-    this.customizing = new Customize(p, title, content, assets, this.variants.get(String(p.sprite)) ?? [], (c) => this.customized(p, c),
-      (sprite, x, y) => this.thumb({ sprite, x: 0, y: 0 }, x, y));
+      : this.variants.get(pieceKey(p))?.name ?? label(p);
+    this.customizing = new Customize(p, title, content, assets, this.variants.get(pieceKey(p))?.variants ?? [], (c) => this.customized(p, c),
+      (q, x, y) => this.thumb(q, x, y));
   }
 
   /**
@@ -728,22 +868,28 @@ export class Editor {
    */
   private customized(p: PlacedProp, c: Customization): void {
     this.history.record();
-    if (c.sprite) p.sprite = c.sprite;
+    if (c.apply) {
+      const facing = facingOf(String(p.sprite));
+      Object.assign(p, structuredClone(c.apply));
+      if (c.apply.sprite) p.sprite = withFacing(String(c.apply.sprite), facing); // a turned stall stays turned
+    }
     if (c.themes && p.behavior?.type === 'custom_shop') p.behavior = { ...p.behavior, themes: c.themes };
     const { content } = this.game;
     const b = p.behavior;
     const kind = b?.type === 'custom_shop' ? content.shopKind(String(p.sprite)) : null;
+    const key = pieceKey(p);
     for (const cat of this.palette) {
       for (const it of cat.items) {
         const q = it.prop;
-        const same = kind ? q.behavior?.type === 'custom_shop' && content.shopKind(String(q.sprite)) === kind : it.variants?.some((v) => v.sprite === p.sprite);
-        if (!same) continue;
-        q.sprite = p.sprite;
-        if (kind && b?.type === 'custom_shop' && q.behavior?.type === 'custom_shop') q.behavior = { ...q.behavior, themes: [...b.themes] };
+        if (kind && b?.type === 'custom_shop') {
+          if (q.behavior?.type !== 'custom_shop' || content.shopKind(String(q.sprite)) !== kind) continue;
+          q.sprite = p.sprite;
+          q.behavior = { ...q.behavior, themes: [...b.themes] };
+        } else if (c.apply && it.variants?.some((v) => v.key === key)) Object.assign(q, structuredClone(c.apply));
       }
     }
     if (b?.type === 'custom_shop') return this.changed(content.shop(content.customShop(b.id, b.themes, kind!)).name);
-    this.changed(this.variants.get(String(p.sprite))?.find((v) => v.sprite === p.sprite)?.label ?? 'Changed');
+    this.changed(this.variants.get(key)?.variants.find((v) => v.key === key)?.label ?? 'Changed');
   }
 
   /** An id for a new container, unique across every map: "<map>_<art>_<n>". */
@@ -843,6 +989,7 @@ export class Editor {
     if (!turn(trial, deg, assets)) return this.say(`${label(item)} doesn't turn`);
     const i = this.palette[this.cat].items.findIndex((it) => it.prop.sprite === trial.sprite);
     if (i >= 0) this.itemIndex[this.cat] = i;
+    else item.sprite = trial.sprite; // one piece in all its facings (a stall): it turns in hand
   }
 
   /** The right stick on the pad turns: a step, then repeating while it's held over. */
@@ -920,9 +1067,9 @@ export class Editor {
   // ------------------------------------------------------------------ ground
 
   /** The brush in hand and the size of the cells it paints (16px fine cells, or 32px structure cells). */
-  private get brushInfo(): { ch: string; size: number } {
+  private get brushInfo(): { ch: string; size: number; over: boolean } {
     const b = GROUND_CHARS[this.layout.ground.type][this.brush];
-    return { ch: b.ch, size: b.fine ? CELL : TILE };
+    return { ch: b.ch, size: b.fine ? CELL : TILE, over: !!b.over };
   }
 
   /**
@@ -1054,6 +1201,16 @@ export class Editor {
       rows[y] = rows[y].slice(0, x) + c + rows[y].slice(x + 1);
       return true;
     };
+    if (ground.type === 'tiles' && this.brushInfo.over) {
+      // a bridge deck lies over the ground: painting lays planks, erasing takes them up (the ground stays)
+      ground.deck ??= ground.rows.map((r) => '.'.repeat(r.length));
+      if (!set(ground.deck, cx, cy, erase ? '.' : 'b')) return;
+      const map = this.game.scene.ground;
+      if (map instanceof TileMap && !this.strokeChanged.grown) map.repaintDeck(cx, cy);
+      this.unsaved.add(this.layout.id);
+      this.checkIn = 0.4;
+      return;
+    }
     if (ground.type === 'tiles') {
       if (!set(ground.rows, cx, cy, ch)) return;
       // outdoors only the painted patch changes: redraw just that, not the whole map
@@ -1222,6 +1379,19 @@ export class Editor {
         { label: 'Redo', disabled: !this.history.canRedo, run: () => this.redo() },
         { label: 'Snap', note: snapName(this.snap), run: () => void this.cycleSnap(), cycle: (d) => this.cycleSnap(d) },
         { label: 'Brush size', note: `${this.brushCells}x${this.brushCells}`, run: () => void this.cycleBrush(), cycle: (d) => this.cycleBrush(d) },
+        ...(this.exitAtCursor() >= 0 ? (() => {
+          const i = this.exitAtCursor();
+          const e = this.layout.exits[i];
+          return [
+            { label: 'Exit leads to...', note: e.to, run: () => this.exitMenu(exitArea(e)) },
+            { label: 'Delete exit', note: `to ${e.to}`, run: () => this.deleteExit(i) },
+          ];
+        })() : []),
+        ...(hit >= 0 && this.wordsOf(this.layout.props[hit]) !== null ? [{
+          label: 'Edit text...',
+          note: this.wordsOf(this.layout.props[hit])!.slice(0, 18),
+          run: () => this.editText(hit),
+        }] : []),
         ...(hit >= 0 && this.customizable(this.layout.props[hit]) ? [{
           label: 'Customize...',
           note: this.customNote(this.layout.props[hit]),
@@ -1428,7 +1598,10 @@ export class Editor {
     });
     window.addEventListener('mouseup', (e) => {
       if (e.button === 1) this.pan = null;
-      else this.stroking = false; // the stroke's done
+      else {
+        this.stroking = false; // the stroke's done
+        if (e.button === 0 && this.exitDrag) this.finishExit();
+      }
     });
     canvas.addEventListener('mousedown', (e) => {
       if (!this.active) return;
@@ -1602,6 +1775,13 @@ export class Editor {
       const x = (Math.floor(this.cursor.x / size) + lo) * size;
       const y = (Math.floor(this.cursor.y / size) + lo) * size;
       r.rect(x - cx, y - cy, size * n, size * n, '#ffffff');
+      return;
+    }
+    if (this.exitInHand) {
+      // the exit being painted (or the cell it would start at), or the exit under the cursor to remove
+      const e = this.exitDrag ? -1 : this.exitAtCursor();
+      const a = e >= 0 ? exitArea(this.layout.exits[e]) : this.exitRect();
+      r.rect(a.x - cx, a.y - cy, a.w, a.h, e >= 0 ? '#5fcde4' : '#fbf236');
       return;
     }
     const hit = this.held ? -1 : this.propAtCursor();

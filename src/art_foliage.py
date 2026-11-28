@@ -239,22 +239,9 @@ FOLIAGE = [('round_bush', round_bush), ('flower_bush', flower_bush), ('shrub', s
            ('mossy_boulder', lambda: rock(True, True))]
 
 
-# ------------------------------------------------------------------ berry bushes (looks of the wild berry bush)
-
-def _berries(berry, dark, light):
-    """The wild berry bush hung with another kind of berry (its look only)."""
-    from sprites5 import berry_bush
-    return lambda: berry_bush(True).remap({'v': berry, 'n': dark, 'm': light})
-
-
-BERRY_BUSHES = [('blueberry_bush', _berries('U', 'n', 'c')), ('raspberry_bush', _berries('R', 'b', 'P')),
-                ('blackberry_bush', _berries('n', 'O', 'v')), ('gooseberry_bush', _berries('L', 'T', 'y'))]
-FOLIAGE += BERRY_BUSHES
-
-
 # ------------------------------------------------------------------ bridges
-# A wooden bridge's deck is ground, painted across the water as long as it needs to be (the engine lays
-# its planks across the way it runs and puts rails along its sides over water: see tilemap.ts). Its ends
+# A wooden bridge's deck is painted over the ground (water too) as long and as narrow as it needs to be;
+# the engine lays its planks across the way it runs (see tilemap.ts). Its ends
 # are quarter-tile pieces set where it meets the bank: a threshold beam between two posts.
 
 def bridge_deck():

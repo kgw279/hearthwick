@@ -8,8 +8,8 @@ import { Entity } from '../world/entity';
 import type { Facing, Spawn } from '../world/scene';
 
 const SPEED = 72; // px per second on ordinary ground (the ground can make it faster or slower)
-// Feet collider relative to the 32x32 sprite's top-left.
-export const FEET: Rect = { x: 10, y: 22, w: 12, h: 6 };
+// Collider relative to the 32x32 sprite's top-left: just his legs (so he slips past things as narrowly as he looks).
+export const FEET: Rect = { x: 12, y: 24, w: 8, h: 4 };
 
 export class Player extends Entity {
   facing: Facing = 'down';

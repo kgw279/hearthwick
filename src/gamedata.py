@@ -102,6 +102,8 @@ FORAGE_NODES = {   # node -> (yields, spot or None if not part of the prototype'
     'carrot_patch': ('carrot', None), 'potato_patch': ('potato', None), 'tomato_vine': ('tomato', None),
     'water_well': ('water', None),
     'oat_patch': ('oats', None),
+    'blueberry_bush': ('berries', None), 'raspberry_bush': ('berries', None), 'blackberry_bush': ('berries', None),
+    'gooseberry_bush': ('berries', None),
 }
 
 

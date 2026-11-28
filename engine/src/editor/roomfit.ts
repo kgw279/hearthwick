@@ -76,6 +76,13 @@ export function growTiles(l: Layout, x0: number, y0: number, x1: number, y1: num
     ...g.rows.map((r) => '-'.repeat(left * 2) + r + '-'.repeat(right * 2)),
     ...Array.from({ length: bottom * 2 }, () => '-'.repeat(nw)),
   ];
+  if (g.deck) {
+    g.deck = [
+      ...Array.from({ length: top * 2 }, () => '.'.repeat(nw)),
+      ...g.deck.map((r) => '.'.repeat(left * 2) + r + '.'.repeat(right * 2)),
+      ...Array.from({ length: bottom * 2 }, () => '.'.repeat(nw)),
+    ];
+  }
   shiftContent(l, left, top);
   return { dx: left, dy: top };
 }

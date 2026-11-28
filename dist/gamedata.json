@@ -499,6 +499,26 @@
           "spot": "forest"
         },
         {
+          "type": "forage_node",
+          "node": "blueberry_bush",
+          "note": "extra node, not in the prototype spots"
+        },
+        {
+          "type": "forage_node",
+          "node": "raspberry_bush",
+          "note": "extra node, not in the prototype spots"
+        },
+        {
+          "type": "forage_node",
+          "node": "blackberry_bush",
+          "note": "extra node, not in the prototype spots"
+        },
+        {
+          "type": "forage_node",
+          "node": "gooseberry_bush",
+          "note": "extra node, not in the prototype spots"
+        },
+        {
           "type": "shop",
           "shop": "grocer",
           "price": 3
@@ -63156,6 +63176,42 @@
         "harvested": "oat_patch_harvested"
       },
       "sprite_sheet": "forage"
+    },
+    "blueberry_bush": {
+      "yields": "berries",
+      "spot": null,
+      "states": {
+        "ready": "blueberry_bush_ready",
+        "harvested": "blueberry_bush_harvested"
+      },
+      "sprite_sheet": "forage"
+    },
+    "raspberry_bush": {
+      "yields": "berries",
+      "spot": null,
+      "states": {
+        "ready": "raspberry_bush_ready",
+        "harvested": "raspberry_bush_harvested"
+      },
+      "sprite_sheet": "forage"
+    },
+    "blackberry_bush": {
+      "yields": "berries",
+      "spot": null,
+      "states": {
+        "ready": "blackberry_bush_ready",
+        "harvested": "blackberry_bush_harvested"
+      },
+      "sprite_sheet": "forage"
+    },
+    "gooseberry_bush": {
+      "yields": "berries",
+      "spot": null,
+      "states": {
+        "ready": "gooseberry_bush_ready",
+        "harvested": "gooseberry_bush_harvested"
+      },
+      "sprite_sheet": "forage"
     }
   },
   "shops": {
@@ -63751,7 +63807,7 @@
           "daily_qty": 3
         }
       ],
-      "building": "market_stall",
+      "building": "market_stall_red_down",
       "buys": [
         "acorns",
         "apple",
@@ -63887,7 +63943,7 @@
           "daily_qty": 3
         }
       ],
-      "building": "market_stall",
+      "building": "market_stall_red_down",
       "buys": [
         "acorns",
         "apple",
@@ -65062,14 +65118,14 @@
     "stall": {
       "name": "market stall",
       "looks": [
-        "market_stall",
-        "market_stall_blue",
-        "market_stall_green",
-        "market_stall_yellow",
-        "market_stall_purple",
-        "market_stall_orange",
-        "market_stall_teal",
-        "market_stall_pink"
+        "market_stall_red_down",
+        "market_stall_blue_down",
+        "market_stall_green_down",
+        "market_stall_yellow_down",
+        "market_stall_purple_down",
+        "market_stall_orange_down",
+        "market_stall_teal_down",
+        "market_stall_pink_down"
       ],
       "prop": {
         "collider": "market_stall"

@@ -235,17 +235,6 @@ def wheat_crop():
 # Town props
 # =====================================================================
 
-def ground_shadow(s, y):
-    """Buildings: light is overhead like every other prop, so the shadow sits straight under the
-    footprint — two rows as wide as the footing (bottom 4 rows), then a row tapered by 3px each side."""
-    row = [x for yy in range(max(0, y - 4), y) for x in range(s.w) if s.px[yy][x] is not None]   # footing, not the step
-    x0, x1 = min(row) - 1, max(row) + 1
-    for dy, inset in ((0, 0), (1, 0), (2, 3)):
-        for x in range(x0 + inset, x1 - inset + 1):
-            if 0 <= x < s.w and y + dy < s.h and s.px[y + dy][x] is None: s.px[y + dy][x] = 'K'
-    return s
-
-
 def _with_shadow(s, cx, cy, rx, ry):
     sh = Sprite(); sh.ellipse(cx, cy, rx, ry, 'K')
     for y in range(32):
@@ -388,23 +377,7 @@ def signpost():
 
 
 # the awning colours a custom stall can have (besides the town market's red)
-STALL_COLOURS = {'blue': 'U', 'green': 'G', 'yellow': 'y', 'purple': 'v', 'orange': 'r', 'teal': 'T', 'pink': 'P'}
-
-
-def market_stall(stripe='R'):
-    """A market stall: a striped awning (red; other colours for custom stalls, see STALL_COLOURS), a counter of goods."""
-    s = Sprite()
-    s.rect(5, 6, 26, 11, 'W')
-    for x in range(5, 27, 4): s.rect(x, 6, x + 1, 11, stripe)
-    s.rect(5, 11, 26, 11, 'b')
-    for x in range(5, 27, 2): s.set(x, 12, stripe if (x // 2) % 2 else 'W')
-    s.rect(6, 12, 7, 27, 'B'); s.rect(24, 12, 25, 27, 'B')
-    s.rect(4, 19, 27, 20, 't'); s.rect(4, 21, 27, 26, 'B'); s.rect(4, 21, 27, 21, 'b')
-    for x in range(6, 26, 4): s.rect(x, 22, x, 26, 'b')
-    for x, c in [(7, 'R'), (9, 'G'), (11, 'y'), (14, 'r'), (17, 'P'), (20, 'G'), (23, 'y')]:
-        s.rect(x, 17, x + 1, 18, c); s.set(x, 17, 'W')
-    s.outline()
-    return _with_shadow(s, 16, 28, 12, 1.5)
+# market stalls: see art_stalls.py (eight facings, eight colours)
 
 
 # =====================================================================
@@ -660,11 +633,22 @@ TILES = [
     ('wood_floor', wood_floor), ('water', water), ('farmland', farmland), ('wheat_crop', wheat_crop),
 ]
 
+def exit_marker():
+    """The editor's exit piece (a way to another map; not seen in play): a dashed yellow square, an arrow out."""
+    s = Sprite()
+    for i in range(4, 28):
+        if (i // 3) % 2 == 0:
+            for x, y in ((i, 4), (i, 27), (4, i), (27, i)): s.set(x, y, 'y')
+    for y in range(9, 23): s.rect(15, y, 16, y, 'y')
+    for k in range(5): s.rect(15 - k, 9 + k, 16 + k, 9 + k, 'y')
+    s.outline()
+    return s
+
+
 PROPS = [
     ('house_red', lambda: house('red')), ('house_blue', lambda: house('blue')), ('house_green', lambda: house('green')),
     ('tree', tree), ('bush', bush), ('barrel', barrel), ('crate', crate), ('fence', fence), ('fence_end_l', fence_end_l), ('fence_end_r', fence_end_r), ('fence_v', fence_v),
-    ('lamppost', lamppost), ('signpost', signpost), ('market_stall', market_stall),
-    *[(f'market_stall_{name}', (lambda c=c: market_stall(c))) for name, c in STALL_COLOURS.items()],
+    ('lamppost', lamppost), ('signpost', signpost), ('exit_marker', exit_marker),
 ]
 
 

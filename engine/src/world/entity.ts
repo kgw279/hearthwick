@@ -112,9 +112,17 @@ export class Prop extends Entity {
     this.frames = typeof frames === 'string' ? [frames] : frames;
   }
 
+  /** Something drawn over its art (a shop's sign), given its art's top-left on screen. */
+  private overlay: ((r: Renderer, x: number, y: number, time: number) => void) | null = null;
+
+  setOverlay(draw: (r: Renderer, x: number, y: number, time: number) => void): void {
+    this.overlay = draw;
+  }
+
   draw(r: Renderer, camX: number, camY: number, time: number): void {
     const name = this.frames.length === 1 ? this.frames[0] : loopFrame(this.frames, time, this.fps, this.phase);
     if (this.spec.rot) r.spriteTurned(name, this.x - camX, this.y - camY, this.spec.rot, this.pivot);
     else r.sprite(name, this.x - camX, this.y - camY);
+    this.overlay?.(r, this.x - camX, this.y - camY, time);
   }
 }

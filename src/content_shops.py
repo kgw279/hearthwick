@@ -6,6 +6,7 @@ a different selection on each visit, never in a hurry. Some things a shop always
   SHELF   how many things from the pool are out at once
   ALWAYS  kinds of item a shop always has out, whatever else is on the shelves
 """
+from art_stalls import FACINGS, STALL_COLOURS
 
 POOL = {
     'mill': ['rolled_oats', 'bread_loaf', 'bread_rolls', 'flatbread', 'oatcakes', 'shortbread', 'butter', 'honey'],
@@ -62,8 +63,8 @@ THEMES = {
 # and for a building, where you stand to shop: in front of its door). custom_shop_prop() makes one for a
 # map file, the same as the editor does.
 PIECES = {
-    'stall': {'name': 'market stall', 'looks': ['market_stall', 'market_stall_blue', 'market_stall_green', 'market_stall_yellow',
-                                                'market_stall_purple', 'market_stall_orange', 'market_stall_teal', 'market_stall_pink'],
+    # (a stall turns: each look comes in eight facings, "<look>_<facing>": see art_stalls.py; its looks face down)
+    'stall': {'name': 'market stall', 'looks': [f'market_stall_{c}_down' for c in STALL_COLOURS],
               'prop': {'collider': 'market_stall'}},
     'shop': {'name': 'shop', 'looks': ['general_store', 'bakery', 'butcher', 'dairy', 'fishmonger', 'spice_shop',
                                        'house_red', 'house_blue', 'house_green'],
@@ -72,15 +73,20 @@ PIECES = {
 }
 
 
-def custom_shop_prop(shop_id, themes, kind, x, y, look=None):
+def custom_shop_prop(shop_id, themes, kind, x, y, look=None, facing=None):
     """A custom shop piece for a map's props: kind 'stall', 'shop' or 'counter', selling the themes listed
-    (one theme, or several for a general store). Its id must be unique across every map (its own stock)."""
+    (one theme, or several for a general store). Its id must be unique across every map (its own stock).
+    A stall can face any of art_stalls.FACINGS (default down)."""
     piece = PIECES[kind]
     if not themes or any(t not in THEMES for t in themes):
         raise ValueError(f'custom shop {shop_id}: unknown or no themes {themes}')
     look = look or piece['looks'][0]
     if look not in piece['looks']:
         raise ValueError(f'custom shop {shop_id}: {look} is not a {kind} look')
+    if facing:   # a stall turned another way
+        if kind != 'stall' or facing not in FACINGS:
+            raise ValueError(f'custom shop {shop_id}: a {kind} can\'t face {facing}')
+        look = look[:-len('down')] + facing
     return {'sprite': look, 'x': x, 'y': y, **piece['prop'],
             'behavior': {'type': 'custom_shop', 'id': shop_id, 'themes': sorted(themes)}}
 

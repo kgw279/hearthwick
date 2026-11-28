@@ -3,6 +3,8 @@
  * and collider resolved from the art, and behaviors wired to the game (talk, shop, forage...).
  * The editor uses the same functions, so what it shows is exactly what the game builds.
  */
+import { facingOf } from '../world/turn';
+import { sellsText, shopSign } from './shopSign';
 import type { Assets } from '../core/assets';
 import type { Rect } from '../core/geom';
 import { Prop, type Interaction } from '../world/entity';
@@ -52,7 +54,9 @@ export const COLLIDERS: Record<string, Rect> = {
   tree: { x: 11, y: 23, w: 10, h: 6 }, bush: { x: 6, y: 22, w: 20, h: 6 }, barrel: { x: 9, y: 22, w: 14, h: 6 },
   crate: { x: 7, y: 22, w: 18, h: 6 }, fence: { x: 0, y: 21, w: 32, h: 6 },
   fence_end_l: { x: 14, y: 21, w: 18, h: 6 }, fence_end_r: { x: 0, y: 21, w: 18, h: 6 }, fence_v: { x: 13, y: 0, w: 6, h: 32 }, lamppost: { x: 13, y: 24, w: 6, h: 5 },
-  well: { x: 6, y: 18, w: 20, h: 10 }, signpost: { x: 13, y: 24, w: 6, h: 4 }, market_stall: { x: 2, y: 20, w: 28, h: 8 },
+  well: { x: 6, y: 18, w: 20, h: 10 }, signpost: { x: 13, y: 24, w: 6, h: 4 },
+  // a market stall, by which way it faces: front or back on, side on, at an angle (see STALL_COLLIDER)
+  market_stall: { x: 4, y: 21, w: 24, h: 7 }, market_stall_side: { x: 10, y: 19, w: 12, h: 11 }, market_stall_diag: { x: 6, y: 19, w: 20, h: 10 },
   // houses and shops: the lower half of their 64x64 art
   house: { x: 4, y: 30, w: 56, h: 30 }, trunk: { x: 18, y: 54, w: 12, h: 6 }, forage: { x: 9, y: 22, w: 14, h: 6 }, npc: { x: 10, y: 22, w: 12, h: 6 },
   hitching_post: { x: 4, y: 20, w: 24, h: 6 }, chicken_coop: { x: 5, y: 20, w: 22, h: 8 }, hay_bale: { x: 6, y: 18, w: 20, h: 8 },
@@ -70,7 +74,7 @@ export const COLLIDERS: Record<string, Rect> = {
 export const FOOTPRINT_DEPTH = 6;
 
 export function buildGround(g: LayoutGround, assets: Assets): Ground {
-  return g.type === 'tiles' ? new TileMap(g.rows, assets) : new RoomMap(g, assets);
+  return g.type === 'tiles' ? new TileMap(g, assets) : new RoomMap(g, assets);
 }
 
 /** A behavior resolved for one prop: the frames it supplies (if any) and how it reacts to the player. */
@@ -103,7 +107,7 @@ function wire(b: Behavior, content: Content, hooks: SceneHooks, art = ''): Wired
     case 'custom_shop': {
       // a stall, a shop (a building) or a counter, by its art; selling its themes' goods
       const shop = content.customShop(b.id, b.themes, content.shopKind(art));
-      return { interaction: () => ({ label: content.shop(shop).name, use: () => hooks.openShop(shop) }) };
+      return { interaction: () => ({ label: `${content.shop(shop).name}: ${sellsText(b.themes)}`, use: () => hooks.openShop(shop) }) };
     }
     case 'pet':
       return { interaction: () => ({ label: 'Pet', use: () => hooks.emote('emote_love') }) };
@@ -272,12 +276,18 @@ export function layoutSpawns(layout: Layout, assets: Assets, content: Content): 
   return out;
 }
 
+/** A market stall's collider for the way its art faces (it turns, and its footprint turns with it). */
+function stallCollider(frame: string): string {
+  const f = facingOf(frame);
+  return f === 'left' || f === 'right' ? 'market_stall_side' : f && f !== 'up' && f !== 'down' ? 'market_stall_diag' : 'market_stall';
+}
+
 /** A prop's collider relative to its sprite: a named preset, an explicit rect, none, or (by default) its footprint. */
 export function resolveCollider(p: PlacedProp, frame: string, assets: Assets): Rect | undefined {
   const c = p.collider;
   if (c === null) return undefined;
   if (typeof c === 'string') {
-    const r = COLLIDERS[c];
+    const r = COLLIDERS[c === 'market_stall' ? stallCollider(frame) : c];
     if (!r) throw new Error(`Unknown collider preset "${c}"`);
     return r;
   }
@@ -295,6 +305,7 @@ export function buildProp(p: PlacedProp, assets: Assets, content: Content, hooks
     frames, x: at.x, y: at.y, solid: at.solid, sortOffset: at.sortOffset, fps: p.fps, use: p.use, rot: p.rot,
   });
   if (wired?.interaction) prop.setInteraction(wired.interaction(prop));
+  if (p.behavior?.type === 'custom_shop') prop.setOverlay(shopSign(content, assets, p.behavior.themes, content.shopKind(frames[0]), frames[0]));
   else if (!p.behavior) {
     const use = workplace(p, frames[0], content, hooks);
     if (use) prop.setInteraction(use);

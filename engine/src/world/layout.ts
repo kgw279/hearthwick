@@ -71,7 +71,8 @@ export interface PlacedProp {
  * Interior: rows of 32px structure cells (walls, floor, outside; see world/room.ts) and `floor`, rows of
  * 16px floor-material cells, twice as many each way.
  */
-export type LayoutGround = { type: 'tiles'; rows: string[] } | { type: 'room'; rows: string[]; floor: string[] };
+/** Outdoors, deck: an optional bridge-deck grid over rows ('b' planks, '.' none), the same size. */
+export type LayoutGround = { type: 'tiles'; rows: string[]; deck?: string[] } | { type: 'room'; rows: string[]; floor: string[] };
 
 export interface LayoutSpawn { x: number; y: number; facing: Facing }
 
@@ -90,7 +91,8 @@ export interface Layout {
  * The brushes each kind of ground offers (what the editor's Ground tab shows). `fine` brushes paint the
  * 16px grid (terrain, floor materials); the others paint the 32px structure grid (walls, clearing).
  */
-export interface GroundBrush { ch: string; name: string; sample: string; fine: boolean }
+/** over: paints the bridge-deck grid laid over the ground, not the ground itself. */
+export interface GroundBrush { ch: string; name: string; sample: string; fine: boolean; over?: boolean }
 export const GROUND_CHARS: Record<LayoutGround['type'], GroundBrush[]> = {
   tiles: [
     { ch: '.', name: 'Grass', sample: 'grass', fine: true },
@@ -99,7 +101,7 @@ export const GROUND_CHARS: Record<LayoutGround['type'], GroundBrush[]> = {
     { ch: 'c', name: 'Cobblestone', sample: 'cobble_v0', fine: true },
     { ch: 's', name: 'Square pavers', sample: 'pavers_v0', fine: true },
     { ch: 'w', name: 'Water', sample: 'water', fine: true },
-    { ch: 'b', name: 'Bridge deck', sample: 'bridge_deck', fine: true },
+    { ch: 'b', name: 'Bridge deck', sample: 'bridge_deck', fine: true, over: true },
     { ch: 'r', name: 'Rock wall', sample: 'cliff_face', fine: true },
     { ch: 'k', name: 'Earth bank', sample: 'cliff_earth', fine: true },
     { ch: 'e', name: 'Earth wall', sample: 'cliff_wall', fine: true },
@@ -117,7 +119,8 @@ export const GROUND_CHARS: Record<LayoutGround['type'], GroundBrush[]> = {
 };
 
 /** Characters allowed in each grid. */
-const TILE_CHARS = new Set(['.', 'd', 'f', 'c', 's', 'w', 'b', 'r', 'k', 'e', '-']);
+const TILE_CHARS = new Set(['.', 'd', 'f', 'c', 's', 'w', 'r', 'k', 'e', '-']);
+const DECK_CHARS = new Set(['.', 'b']);
 const STRUCTURE_CHARS = new Set(['.', 'f', 'W', 'I', 'S', 'J']);
 const FLOOR_CHARS = new Set(['w', 's']);
 
@@ -159,11 +162,12 @@ export function checkLayout(l: Layout, file = l?.id ?? '?'): Layout {
   if (g.type === 'tiles') {
     grid(g.rows, 'ground.rows', TILE_CHARS);
     if (g.rows.length % 2 || g.rows[0].length % 2) fail('ground.rows', 'must be whole tiles (an even number of 16px cells each way)');
+    if (g.deck !== undefined) grid(g.deck, 'ground.deck', DECK_CHARS, g.rows.length, g.rows[0].length);
   } else {
     grid(g.rows, 'ground.rows', STRUCTURE_CHARS);
     grid(g.floor, 'ground.floor', FLOOR_CHARS, g.rows.length * 2, g.rows[0].length * 2);
   }
-  const fields = g.type === 'room' ? ['type', 'rows', 'floor'] : ['type', 'rows'];
+  const fields = g.type === 'room' ? ['type', 'rows', 'floor'] : ['type', 'rows', 'deck'];
   for (const k of Object.keys(g)) if (!fields.includes(k)) fail(`ground.${k}`, 'is not a ground field');
 
   if (!l.spawns || typeof l.spawns !== 'object') fail('spawns', 'must be an object');
@@ -249,6 +253,10 @@ export function formatLayout(l: Layout): string {
   if (g.type === 'room') {
     out.push(`    "rows": [\n${rows}\n    ],`);
     out.push(`    "floor": [\n${g.floor.map((r) => `      ${j(r)}`).join(',\n')}\n    ]`);
+  } else if (g.deck?.some((r) => r.includes('b'))) {
+    // a bridge deck over the ground: written only if there is any
+    out.push(`    "rows": [\n${rows}\n    ],`);
+    out.push(`    "deck": [\n${g.deck.map((r) => `      ${j(r)}`).join(',\n')}\n    ]`);
   } else out.push(`    "rows": [\n${rows}\n    ]`);
   out.push('  },');
   out.push(`  "spawns": ${j(l.spawns)},`);

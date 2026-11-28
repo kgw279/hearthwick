@@ -28,6 +28,8 @@ export interface Prompt {
   value: string;
   /** Allowed characters; anything else typed is ignored (space becomes _ for ids). */
   allowed: RegExp;
+  /** Free text (a sign's words, a line someone says): kept as typed, spaces and capitals, up to 120 letters. */
+  text?: boolean;
   done: (value: string) => void;
 }
 
@@ -54,8 +56,8 @@ export class Menu {
       }
       if (e.key === 'Backspace') p.value = p.value.slice(0, -1);
       else if (e.key.length === 1) {
-        const ch = e.key === ' ' ? '_' : e.key.toLowerCase();
-        if (p.allowed.test(ch) && p.value.length < 24) p.value += ch;
+        const ch = p.text ? e.key : e.key === ' ' ? '_' : e.key.toLowerCase();
+        if (p.allowed.test(ch) && p.value.length < (p.text ? 120 : 24)) p.value += ch;
       }
     }, { capture: true });
   }
@@ -206,7 +208,10 @@ export class Menu {
     drawText(r, assets, p.title, x + 10, y + 8);
     r.rect(x + 10, y + 22, W - 20, 14, '#1b1520', true);
     const caret = Math.floor(time * 2) % 2 ? '_' : ' ';
-    drawText(r, assets, p.value + caret, x + 14, y + 25);
+    // a long line shows its end, where you're typing
+    let shown = p.value;
+    while (shown.length && measure(shown + '_') > W - 28) shown = shown.slice(1);
+    drawText(r, assets, shown + caret, x + 14, y + 25);
     const hint = input.device === 'gamepad' ? 'A accept   B cancel' : 'Enter accept   Esc cancel';
     drawText(r, assets, hint, x + 10, y + 42);
   }

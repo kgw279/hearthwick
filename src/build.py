@@ -20,6 +20,7 @@ from art_cliffs import CLIFFS  # noqa: E402
 from art_houses import HOUSES  # noqa: E402
 from art_foliage import TREES, FOLIAGE, BRIDGE_ENDS_NS, BRIDGE_ENDS_EW, bridge_deck  # noqa: E402
 from sprites import TILES, PROPS, grass  # noqa: E402
+from art_stalls import STALLS  # noqa: E402
 from sprites2 import AUTOTILES, BUILDINGS, STATIONS, VARIANTS, grass_v, dirt_v, water_v, corner_mask  # noqa: E402
 from sprites3 import CHARACTERS, CHAR_LOOKS, CHAR_VIEWS, INTERIOR  # noqa: E402
 from sprites4 import FOLK, FOLK_NAMES, SHOPS  # noqa: E402
@@ -62,7 +63,7 @@ def build_groups(data):
                          + [(f'{n}_v{v}', CONNECTOR_TILES[(n, v)]) for v in range(PATH_VARIANTS) for n, _, _ in CONNECTORS], 32, 32, 16, None),
         'buildings': ([(n, f()) for n, f in BUILDINGS + SHOPS + TOWN_BUILDINGS + HOUSES], 64, 64, 4, 'grass'),
         # the houses are drawn at building size now (art_houses.py), not with the small props
-        'props': ([(n, f()) for n, f in PROPS + TOWN_PROPS if not n.startswith('house_')], 32, 32, 8, 'grass'),
+        'props': ([(n, f()) for n, f in PROPS + TOWN_PROPS + STALLS if not n.startswith('house_')], 32, 32, 8, 'grass'),
         'forage': ([(f'{n}_{st}', f(st == 'ready')) for n, f, _ in FORAGE for st in ('ready', 'harvested')], 32, 32, 8, 'grass'),
         'trees': ([(n, f()) for n, f in TREES], 48, 64, 8, 'grass'),
         'foliage': ([(n, f()) for n, f in FOLIAGE], 32, 32, 8, 'grass'),
@@ -162,7 +163,7 @@ def write_terrain(out):
     def enc(m):
         return [format(sum(1 << (31 - x) for x in range(32) if row[x]), '08x') for row in m]
     data = {
-        'note': 'Ground compositing data for the engine. Layers bottom to top: grass, dirt (road + paths), farmland, cobble, pavers, water, bridge deck, rock wall, earth bank, earth wall. '
+        'note': 'Ground compositing data for the engine. Layers bottom to top: grass, dirt (road + paths), farmland, cobble, pavers, water, rock wall, earth bank, earth wall. '
                 'corner[v][index]: natural corner-autotile shapes (index TL*1+TR*2+BL*4+BR*8). corner_paved[index]: '
                 'the clean-edged shapes laid paving uses. path[v][conn]: narrow-path shapes (conn N*1+E*2+S*4+W*8). '
                 'bases: plain textures per variant. edge colours: dirt lip under grass, grass fringe beside dirt and paving, '
@@ -180,9 +181,7 @@ def write_terrain(out):
                   'rock_outline': PAL['O'], 'rock_ledge': PAL['e'], 'rock_shadow': PAL['g'],
                   # earth wall: its outline, the lit side, the grass lip hanging over its top, dirt lip, under the lip
                   'wall_outline': PAL['O'], 'wall_light': PAL['t'], 'wall_grass_lip': PAL['g'], 'wall_dirt_lip': PAL['b'],
-                  'wall_under_lip': PAL['b'],
-                  # a wooden bridge's deck: its rails over water (outline, dark side, rail, its lit top), its edge seen from the south
-                  'deck_outline': PAL['O'], 'deck_rail_dark': PAL['b'], 'deck_rail': PAL['B'], 'deck_rail_light': PAL['t'], 'deck_edge': PAL['b']},
+                  'wall_under_lip': PAL['b']},
         'floors': {'wood': 'floor_wood_flagstone_00', 'stone': 'floor_wood_flagstone_15'},
         'corner': [[enc(corner_mask(i, v)) for i in range(16)] for v in range(VARIANTS)],
         'corner_paved': [enc(corner_mask(i, 0, amp=0.0)) for i in range(16)],

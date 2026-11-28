@@ -1195,87 +1195,429 @@
           "w": 32,
           "h": 32
         },
-        "market_stall": {
+        "exit_marker": {
           "x": 64,
           "y": 32,
           "w": 32,
           "h": 32
         },
-        "market_stall_blue": {
+        "water_wheel_f0": {
           "x": 96,
           "y": 32,
           "w": 32,
           "h": 32
         },
-        "market_stall_green": {
+        "water_wheel_f1": {
           "x": 128,
           "y": 32,
           "w": 32,
           "h": 32
         },
-        "market_stall_yellow": {
+        "water_wheel_f2": {
           "x": 160,
           "y": 32,
           "w": 32,
           "h": 32
         },
-        "market_stall_purple": {
+        "water_wheel_f3": {
           "x": 192,
           "y": 32,
           "w": 32,
           "h": 32
         },
-        "market_stall_orange": {
+        "bridge_rail_n": {
           "x": 224,
           "y": 32,
           "w": 32,
           "h": 32
         },
-        "market_stall_teal": {
+        "bridge_rail_s": {
           "x": 0,
           "y": 64,
           "w": 32,
           "h": 32
         },
-        "market_stall_pink": {
+        "market_stall_red_up": {
           "x": 32,
           "y": 64,
           "w": 32,
           "h": 32
         },
-        "water_wheel_f0": {
+        "market_stall_red_upright": {
           "x": 64,
           "y": 64,
           "w": 32,
           "h": 32
         },
-        "water_wheel_f1": {
+        "market_stall_red_right": {
           "x": 96,
           "y": 64,
           "w": 32,
           "h": 32
         },
-        "water_wheel_f2": {
+        "market_stall_red_downright": {
           "x": 128,
           "y": 64,
           "w": 32,
           "h": 32
         },
-        "water_wheel_f3": {
+        "market_stall_red_down": {
           "x": 160,
           "y": 64,
           "w": 32,
           "h": 32
         },
-        "bridge_rail_n": {
+        "market_stall_red_downleft": {
           "x": 192,
           "y": 64,
           "w": 32,
           "h": 32
         },
-        "bridge_rail_s": {
+        "market_stall_red_left": {
           "x": 224,
           "y": 64,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_red_upleft": {
+          "x": 0,
+          "y": 96,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_blue_up": {
+          "x": 32,
+          "y": 96,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_blue_upright": {
+          "x": 64,
+          "y": 96,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_blue_right": {
+          "x": 96,
+          "y": 96,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_blue_downright": {
+          "x": 128,
+          "y": 96,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_blue_down": {
+          "x": 160,
+          "y": 96,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_blue_downleft": {
+          "x": 192,
+          "y": 96,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_blue_left": {
+          "x": 224,
+          "y": 96,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_blue_upleft": {
+          "x": 0,
+          "y": 128,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_green_up": {
+          "x": 32,
+          "y": 128,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_green_upright": {
+          "x": 64,
+          "y": 128,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_green_right": {
+          "x": 96,
+          "y": 128,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_green_downright": {
+          "x": 128,
+          "y": 128,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_green_down": {
+          "x": 160,
+          "y": 128,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_green_downleft": {
+          "x": 192,
+          "y": 128,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_green_left": {
+          "x": 224,
+          "y": 128,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_green_upleft": {
+          "x": 0,
+          "y": 160,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_yellow_up": {
+          "x": 32,
+          "y": 160,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_yellow_upright": {
+          "x": 64,
+          "y": 160,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_yellow_right": {
+          "x": 96,
+          "y": 160,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_yellow_downright": {
+          "x": 128,
+          "y": 160,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_yellow_down": {
+          "x": 160,
+          "y": 160,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_yellow_downleft": {
+          "x": 192,
+          "y": 160,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_yellow_left": {
+          "x": 224,
+          "y": 160,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_yellow_upleft": {
+          "x": 0,
+          "y": 192,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_purple_up": {
+          "x": 32,
+          "y": 192,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_purple_upright": {
+          "x": 64,
+          "y": 192,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_purple_right": {
+          "x": 96,
+          "y": 192,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_purple_downright": {
+          "x": 128,
+          "y": 192,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_purple_down": {
+          "x": 160,
+          "y": 192,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_purple_downleft": {
+          "x": 192,
+          "y": 192,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_purple_left": {
+          "x": 224,
+          "y": 192,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_purple_upleft": {
+          "x": 0,
+          "y": 224,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_orange_up": {
+          "x": 32,
+          "y": 224,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_orange_upright": {
+          "x": 64,
+          "y": 224,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_orange_right": {
+          "x": 96,
+          "y": 224,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_orange_downright": {
+          "x": 128,
+          "y": 224,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_orange_down": {
+          "x": 160,
+          "y": 224,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_orange_downleft": {
+          "x": 192,
+          "y": 224,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_orange_left": {
+          "x": 224,
+          "y": 224,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_orange_upleft": {
+          "x": 0,
+          "y": 256,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_teal_up": {
+          "x": 32,
+          "y": 256,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_teal_upright": {
+          "x": 64,
+          "y": 256,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_teal_right": {
+          "x": 96,
+          "y": 256,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_teal_downright": {
+          "x": 128,
+          "y": 256,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_teal_down": {
+          "x": 160,
+          "y": 256,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_teal_downleft": {
+          "x": 192,
+          "y": 256,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_teal_left": {
+          "x": 224,
+          "y": 256,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_teal_upleft": {
+          "x": 0,
+          "y": 288,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_pink_up": {
+          "x": 32,
+          "y": 288,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_pink_upright": {
+          "x": 64,
+          "y": 288,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_pink_right": {
+          "x": 96,
+          "y": 288,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_pink_downright": {
+          "x": 128,
+          "y": 288,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_pink_down": {
+          "x": 160,
+          "y": 288,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_pink_downleft": {
+          "x": 192,
+          "y": 288,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_pink_left": {
+          "x": 224,
+          "y": 288,
+          "w": 32,
+          "h": 32
+        },
+        "market_stall_pink_upleft": {
+          "x": 0,
+          "y": 320,
           "w": 32,
           "h": 32
         }
@@ -1499,6 +1841,54 @@
           "y": 128,
           "w": 32,
           "h": 32
+        },
+        "blueberry_bush_ready": {
+          "x": 64,
+          "y": 128,
+          "w": 32,
+          "h": 32
+        },
+        "blueberry_bush_harvested": {
+          "x": 96,
+          "y": 128,
+          "w": 32,
+          "h": 32
+        },
+        "raspberry_bush_ready": {
+          "x": 128,
+          "y": 128,
+          "w": 32,
+          "h": 32
+        },
+        "raspberry_bush_harvested": {
+          "x": 160,
+          "y": 128,
+          "w": 32,
+          "h": 32
+        },
+        "blackberry_bush_ready": {
+          "x": 192,
+          "y": 128,
+          "w": 32,
+          "h": 32
+        },
+        "blackberry_bush_harvested": {
+          "x": 224,
+          "y": 128,
+          "w": 32,
+          "h": 32
+        },
+        "gooseberry_bush_ready": {
+          "x": 0,
+          "y": 160,
+          "w": 32,
+          "h": 32
+        },
+        "gooseberry_bush_harvested": {
+          "x": 32,
+          "y": 160,
+          "w": 32,
+          "h": 32
         }
       }
     },
@@ -1641,30 +2031,6 @@
         "mossy_boulder": {
           "x": 160,
           "y": 32,
-          "w": 32,
-          "h": 32
-        },
-        "blueberry_bush": {
-          "x": 192,
-          "y": 32,
-          "w": 32,
-          "h": 32
-        },
-        "raspberry_bush": {
-          "x": 224,
-          "y": 32,
-          "w": 32,
-          "h": 32
-        },
-        "blackberry_bush": {
-          "x": 0,
-          "y": 64,
-          "w": 32,
-          "h": 32
-        },
-        "gooseberry_bush": {
-          "x": 32,
-          "y": 64,
           "w": 32,
           "h": 32
         }

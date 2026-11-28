@@ -2,7 +2,6 @@
 bridge's parapets (the bridge deck itself is cobblestone ground laid across the river)."""
 import math
 from core import Sprite
-from sprites import ground_shadow
 
 
 def chapel():
@@ -39,7 +38,7 @@ def chapel():
     s.rect(11, 58, 22, 59, 'S'); s.rect(12, 60, 21, 60, 'd')                # step
     s.rect(10, 57, 59, 57, 'e')                                              # footing
     s.outline()
-    return ground_shadow(s, 61)
+    return s
 
 
 def water_wheel(frame):

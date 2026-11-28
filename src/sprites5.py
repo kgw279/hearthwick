@@ -482,4 +482,8 @@ FORAGE = [
     ('bird_nest', bird_nest, 'egg'), ('beehive', beehive, 'honey'), ('fishing_spot', fishing_spot, 'trout'),
     ('water_well', water_well, 'water'),
     ('oat_patch', oat_patch, 'oats'),
+    # the wild berry bush hung with other kinds of berry (berries all the same in the larder)
+    *[(n, (lambda ready=True, m=m: berry_bush(ready).remap(m) if ready else berry_bush(False)), 'berries')
+      for n, m in [('blueberry_bush', {'v': 'U', 'n': 'n', 'm': 'c'}), ('raspberry_bush', {'v': 'R', 'n': 'b', 'm': 'P'}),
+                   ('blackberry_bush', {'v': 'n', 'n': 'O', 'm': 'v'}), ('gooseberry_bush', {'v': 'L', 'n': 'T', 'm': 'y'})]],
 ]

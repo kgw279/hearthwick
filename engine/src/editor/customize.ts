@@ -3,8 +3,7 @@
  *   Sells (a custom shop, stall or counter): a checkbox on every theme (fish, meat, furniture, decor...);
  *     tick several to make a general store. It always sells at least one.
  *   Look: the art it can take: a stall's awning colour, a shop's building; or, for a piece with
- *     variants, which one (an apple tree with apples or without, a plot of any crop, a bush with
- *     blueberries, a nest with eggs or empty).
+ *     variants, which one (a plot of any crop, a bush of any kind of berry).
  * Choosing changes the piece at once (one undo step each). Arrows / stick / mouse move, A / click
  * choose, LB / RB (Q / C) or a click on a tab switch tabs, B / Esc / a click outside close.
  */
@@ -17,7 +16,8 @@ import { drawItem, drawSlot } from '../ui/items';
 import { Nav } from '../ui/screen';
 import { drawText, measure, wrap } from '../ui/text';
 import type { PlacedProp } from '../world/layout';
-import type { Variant } from './palette';
+import { withFacing } from '../world/turn';
+import { pieceKey, type Variant } from './palette';
 
 const SLOT = 34;
 const COLS = 8;
@@ -27,12 +27,12 @@ const W = PAD * 2 + COLS * (SLOT + 2) - 2;
 const H = 250;
 type Tab = 'Sells' | 'Look';
 
-/** What a choice changes: the themes it sells, or its art. */
-export interface Customization { themes?: string[]; sprite?: string }
+/** What a choice changes: the themes it sells, or the piece itself (its art, or the plant it is). */
+export interface Customization { themes?: string[]; apply?: Partial<PlacedProp> }
 
-/** A shop look's name: its art's name, plainly ("market_stall_blue": "blue"; the plain stall is red). */
+/** A shop look's name: its art's name, plainly ("market_stall_blue_down": "blue"). */
 function lookName(sprite: string): string {
-  return sprite.replace(/^market_stall_?/, '').replace(/_/g, ' ') || 'red';
+  return withFacing(sprite, 'down').replace(/^market_stall_/, '').replace(/_down$/, '').replace(/_/g, ' ');
 }
 
 export class Customize {
@@ -52,16 +52,21 @@ export class Customize {
     /** Its variants (a piece of a family), or none (a shop piece's looks come from its kind). */
     private readonly variants: Variant[],
     private readonly apply: (change: Customization) => void,
-    /** Draw a piece of art scaled into a slot. */
-    private readonly thumb: (sprite: string, x: number, y: number) => void,
+    /** Draw a piece scaled into a slot. */
+    private readonly thumb: (p: PlacedProp, x: number, y: number) => void,
   ) {
     this.tabsShown = this.shop ? (this.looks.length > 1 ? ['Sells', 'Look'] : ['Sells']) : ['Look'];
     this.tab = this.tabsShown[0];
-    this.sel.Look = Math.max(0, this.looks.findIndex((l) => l.sprite === String(prop.sprite)));
+    this.sel.Look = Math.max(0, this.looks.findIndex((l) => l.key === this.look));
   }
 
   private get shop(): boolean {
     return this.prop.behavior?.type === 'custom_shop';
+  }
+
+  /** Which look it has now (a stall's, whichever way it's turned, as its look facing down). */
+  private get look(): string {
+    return this.shop ? withFacing(String(this.prop.sprite), 'down') : pieceKey(this.prop);
   }
 
   private get selling(): string[] {
@@ -75,7 +80,7 @@ export class Customize {
   /** The looks it can have: a shop piece's art (by its kind), or the piece's variants. */
   private get looks(): Variant[] {
     if (!this.shop) return this.variants;
-    return this.content.pieces[this.content.shopKind(String(this.prop.sprite))].looks.map((s) => ({ sprite: s, label: lookName(s) }));
+    return this.content.pieces[this.content.shopKind(String(this.prop.sprite))].looks.map((s) => ({ key: s, label: lookName(s), apply: { sprite: s } }));
   }
 
   private get count(): number {
@@ -118,7 +123,7 @@ export class Customize {
   private choose(i: number): void {
     this.sel[this.tab] = i;
     this.note = '';
-    if (this.tab === 'Look') return this.apply({ sprite: this.looks[i].sprite });
+    if (this.tab === 'Look') return this.apply({ apply: this.looks[i].apply });
     const t = this.themes[i];
     const now = this.selling;
     if (now.includes(t) && now.length === 1) {
@@ -182,8 +187,8 @@ export class Customize {
         this.checkbox(r, s.x + SLOT - 11, s.y + 2, this.selling.includes(t));
       } else {
         const l = this.looks[i];
-        this.thumb(l.sprite, s.x, s.y);
-        if (l.sprite === String(this.prop.sprite)) r.rect(s.x + SLOT - 7, s.y + 2, 5, 5, '#6abe30', true);
+        this.thumb({ ...this.prop, ...l.apply }, s.x, s.y);
+        if (l.key === this.look) r.rect(s.x + SLOT - 7, s.y + 2, 5, 5, '#6abe30', true);
       }
     }
     // what's under the cursor: its name, and (a theme) what it sells; then what this one sells now
@@ -199,7 +204,7 @@ export class Customize {
       r.ctx.globalAlpha = 1;
     } else {
       const l = this.looks[i];
-      drawText(r, assets, `${l.label}${l.sprite === String(this.prop.sprite) ? '  (now)' : ''}`, this.x + PAD, iy);
+      drawText(r, assets, `${l.label}${l.key === this.look ? '  (now)' : ''}`, this.x + PAD, iy);
     }
     const foot = this.note || (this.shop ? `Sells: ${this.selling.map((t) => content.themes[t].shop).join(', ')}` : '');
     if (foot) drawText(r, assets, wrap(foot, W - PAD * 2)[0], this.x + PAD, this.y + H - 30);

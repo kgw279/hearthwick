@@ -1,6 +1,7 @@
 /** Typed views of the parts of gamedata.json the engine uses. gamedata.json stays the single source of truth. */
 import type { GameData } from '../core/assets';
 import type { PlacedProp } from '../world/layout';
+import { withFacing } from '../world/turn';
 
 /** Where an item is kept in the inn (see world/containers.ts); dishes are kept on the serving counter. */
 export type Store = 'pantry' | 'shelf' | 'cask' | 'tableware' | 'supply' | 'bedding' | 'furniture';
@@ -244,7 +245,8 @@ export class Content {
 
   /** Which custom shop piece a piece of art is (a stall, a shop, a counter). */
   shopKind(art: string): ShopKind {
-    const k = (Object.keys(this.pieces) as ShopKind[]).find((kind) => this.pieces[kind].looks.includes(art));
+    const look = withFacing(art, 'down'); // a stall's looks face down; it turns
+    const k = (Object.keys(this.pieces) as ShopKind[]).find((kind) => this.pieces[kind].looks.includes(look));
     if (!k) throw new Error(`"${art}" isn't a custom shop's look`);
     return k;
   }

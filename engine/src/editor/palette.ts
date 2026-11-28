@@ -7,8 +7,19 @@ import type { Content, ShopKind } from '../game/data';
 import type { PlacedProp } from '../world/layout';
 import { CONTAINERS } from '../world/containers';
 
-/** One way a piece can look: its art, and what that shows ("with apples", "carrots, picked"). */
-export interface Variant { sprite: string; label: string }
+/** The exit piece's art: an exit is painted to size and leads to another map (not seen in play). */
+export const EXIT_ART = 'exit_marker';
+
+/**
+ * One of the ways a piece can be: what it shows ("carrots", "blueberries", "blue"), what it changes on
+ * the piece (its art, or the wild plant it is), and its key (see pieceKey).
+ */
+export interface Variant { key: string; label: string; apply: Partial<PlacedProp> }
+
+/** What tells a piece's variants apart: the wild plant it is (a forage piece), or its art. */
+export function pieceKey(p: PlacedProp): string {
+  return p.behavior?.type === 'forage' ? `forage:${p.behavior.node}` : String(p.sprite);
+}
 /** A placeable piece. One with variants is one entry for all of them, customized once it's placed. */
 export interface PaletteItem { name: string; prop: PlacedProp; variants?: Variant[] }
 export interface Category { name: string; items: PaletteItem[] }
@@ -38,10 +49,10 @@ function placement(name: string): Partial<PlacedProp> {
   if (WALL.test(name)) return { layer: 'wall' };
   if (TOP.test(name)) return { layer: 'top' };
   if (name === 'wash_tub') return { behavior: { type: 'wash' } };
+  if (name === 'signpost') return { behavior: { type: 'read', text: 'A signpost.' } }; // its words: Edit text (menu)
   if (/^bridge_(ew|ns)_/.test(name)) return { layer: 'floor' }; // a bridge's end, where its deck meets the bank: walked over
   if (WALK_THROUGH.test(name)) return { collider: null };
   if (/_tree$|^sapling$/.test(name)) return { collider: 'trunk' }; // a big tree blocks at its trunk
-  if (/_(ready|harvested)$/.test(name)) return { collider: 'forage' }; // a wild plant's look, without harvesting
   if (name === 'fireplace') return { behavior: { type: 'hearth' } }; // guests wait by it; it has its own menu
   if (/^table_\d$/.test(name)) return { collider: name }; // a table blocks its whole top, not just its legs
   if (/^house_/.test(name)) return { collider: 'house' };
@@ -55,44 +66,52 @@ const GROUPS: Array<{ name: string; sheets: string[]; template: Template; living
   { name: 'Tables', sheets: ['tables', 'chairs'], template: {} },
   { name: 'Kitchen', sheets: ['stations', 'plating', 'animated'], template: {} },
   { name: 'Town', sheets: ['props', 'buildings', 'bridges_ns', 'bridges_ew', 'farm', 'carts', 'wagons', 'wagons_ns'], template: {} },
-  // trees, bushes, rocks; and every wild plant's look (ready, and picked: the nest with eggs, and without)
-  { name: 'Nature', sheets: ['trees', 'foliage', 'forage'], template: {} },
+  // trees, bushes, rocks (wild plants that are picked are in Forage: they work wherever they're placed)
+  { name: 'Nature', sheets: ['trees', 'foliage'], template: {} },
   { name: 'Animals', sheets: ['animals', 'ambient'], template: {}, living: true },
   { name: 'Food', sheets: ['food'], template: { collider: null } },
 ];
 
 /**
- * Pieces with variants: one entry in the picker each, with its looks chosen once placed (Customize).
- * The crops share a plot (any crop, growing or picked); the wild berry bush has berries of several kinds,
- * or none; every other wild plant is ready, or picked over.
+ * Pieces with variants: one entry in the picker each, with which one chosen once placed (Customize).
+ * The crops share a plot (any crop); the wild berry bush comes with several kinds of berry. Each is a
+ * wild plant (forage) like any other: it grows, is picked, and grows again.
  */
 const CROPS: Record<string, string> = {
   carrot_patch: 'carrots', potato_patch: 'potatoes', onion_patch: 'onions', cress_patch: 'cress', herb_patch: 'herbs',
   oat_patch: 'oats', wild_wheat: 'wheat', tomato_vine: 'tomatoes',
 };
 const BERRIES: Record<string, string> = {
-  berry_bush_ready: 'elderberries', blueberry_bush: 'blueberries', raspberry_bush: 'raspberries', blackberry_bush: 'blackberries',
-  gooseberry_bush: 'gooseberries', berry_bush_harvested: 'no berries',
+  berry_bush: 'elderberries', blueberry_bush: 'blueberries', raspberry_bush: 'raspberries', blackberry_bush: 'blackberries',
+  gooseberry_bush: 'gooseberries',
 };
-/** Wild plants (art "<name>_ready" / "<name>_harvested"): the piece's name, and its two looks. */
-const PAIRS: Record<string, [string, string, string]> = {
-  apple_tree: ['apple tree', 'with apples', 'no apples'], oak_tree: ['acorn oak', 'with acorns', 'no acorns'],
-  bird_nest: ['bird nest', 'with eggs', 'empty'], beehive: ['beehive', 'full of honey', 'no honey'],
-  mushroom_patch: ['mushroom patch', 'mushrooms', 'picked'], fishing_spot: ['fishing spot', 'fish rising', 'still'],
-  game_trail: ['game trail', 'fresh tracks', 'cold'],
-};
-/** Art not offered as a piece of its own: the town well's look (the "well" piece draws water). */
-const NOT_A_PIECE = /^water_well_/;
+/** Wild plants by a plainer name. */
+const PLANT_NAMES: Record<string, string> = { oak_tree: 'acorn oak', water_well: 'spring well' };
 
-function families(): Array<{ name: string; variants: Variant[] }> {
-  return [
-    { name: 'crop plot', variants: Object.entries(CROPS).flatMap(([k, crop]) => [
-      { sprite: `${k}_ready`, label: crop }, { sprite: `${k}_harvested`, label: `${crop}, picked` }]) },
-    { name: 'berry bush', variants: Object.entries(BERRIES).map(([sprite, label]) => ({ sprite, label })) },
-    ...Object.entries(PAIRS).map(([k, [name, ready, picked]]) => ({
-      name, variants: [{ sprite: `${k}_ready`, label: ready }, { sprite: `${k}_harvested`, label: picked }],
-    })),
-  ];
+function forageFamilies(): Array<{ name: string; variants: Variant[] }> {
+  const of = (nodes: Record<string, string>) => Object.entries(nodes).map(([node, label]) => ({
+    key: `forage:${node}`, label, apply: { behavior: { type: 'forage' as const, node } },
+  }));
+  return [{ name: 'crop plot', variants: of(CROPS) }, { name: 'berry bush', variants: of(BERRIES) }];
+}
+
+/** The forage pieces: every wild plant, harvestable; the crops and berry bushes one piece each, with variants. */
+function foragePieces(content: Content): PaletteItem[] {
+  const fams = forageFamilies();
+  const done = new Set<string>();
+  const out: PaletteItem[] = [];
+  for (const n of Object.keys(content.forageNodes)) {
+    const fam = fams.find((f) => f.variants.some((v) => v.key === `forage:${n}`));
+    if (fam && done.has(fam.name)) continue;
+    if (fam) done.add(fam.name);
+    const node = fam ? (fam.variants[0].apply.behavior as { node: string }).node : n;
+    out.push({
+      name: fam?.name ?? PLANT_NAMES[n] ?? n.replace(/_/g, ' '),
+      prop: { x: 0, y: 0, collider: 'forage', behavior: { type: 'forage', node } },
+      variants: fam?.variants,
+    });
+  }
+  return out;
 }
 
 /** The custom shop pieces (a stall, a shop, a counter): placed selling the first theme, then customized. */
@@ -104,20 +123,18 @@ function shopPieces(content: Content): PaletteItem[] {
   });
 }
 
-/** Which family a piece of art belongs to (its variants), for every piece with more than one look. */
-export function variantsOf(palette: Category[]): Map<string, Variant[]> {
-  const out = new Map<string, Variant[]>();
-  for (const c of palette) for (const it of c.items) for (const v of it.variants ?? []) out.set(v.sprite, it.variants!);
+/** Every piece with variants (by its key, see pieceKey): its family's name and variants. */
+export function variantsOf(palette: Category[]): Map<string, { name: string; variants: Variant[] }> {
+  const out = new Map<string, { name: string; variants: Variant[] }>();
+  for (const c of palette) for (const it of c.items) for (const v of it.variants ?? []) out.set(v.key, { name: it.name, variants: it.variants! });
   return out;
 }
 
 export function buildPalette(assets: Assets, content: Content): Category[] {
   const bySheet = new Map(assets.sheets.map((s) => [s.name, s]));
-  // a family's art is offered once, as the family; a shop piece's looks only as that piece (a house stays a house)
-  const fams = families();
-  const famOf = new Map(fams.flatMap((f) => f.variants.map((v) => [v.sprite, f] as const)));
+  // a shop piece's looks are offered only as that piece (a house stays a house)
   const shopLooks = new Set(Object.values(content.pieces).flatMap((p) => p.looks).filter((l) => !/^house_|^bar_counter$/.test(l)));
-  const seen = new Set<string>();
+  const isShopLook = (f: string) => shopLooks.has(f) || /^market_stall_/.test(f); // a stall's looks in every facing
   const place = placement;
   const out: Category[] = [];
   const decor: PaletteItem[] = []; // filled as the groups are read; shown right after Furniture
@@ -129,16 +146,14 @@ export function buildPalette(assets: Assets, content: Content): Category[] {
       const inAnim = new Set(s.animations.flatMap((a) => assets.animation(a)));
       for (const a of s.animations) {
         if (g.living && /walk|run/.test(a)) continue; // a walk cycle on the spot looks wrong
-        items.push({ name: a, prop: { ...g.template, ...place(a), sprite: `anim:${a}`, x: 0, y: 0, fps: 4 } });
+        // an animal can be petted
+        const pet = name === 'animals' ? { behavior: { type: 'pet' as const } } : {};
+        items.push({ name: a, prop: { ...g.template, ...place(a), ...pet, sprite: `anim:${a}`, x: 0, y: 0, fps: 4 } });
       }
       for (const f of s.frames) {
         if (inAnim.has(f) && !(g.living && f.endsWith('_idle'))) continue;
-        if (RETIRED.test(f) || NOT_A_PIECE.test(f) || shopLooks.has(f)) continue;
-        const fam = famOf.get(f);
-        if (fam && seen.has(fam.name)) continue;
-        if (fam) seen.add(fam.name);
-        const sprite = fam ? fam.variants[0].sprite : f;
-        items.push({ name: fam?.name ?? f, prop: { ...g.template, ...place(sprite), sprite, x: 0, y: 0 }, variants: fam?.variants });
+        if (RETIRED.test(f) || isShopLook(f) || f === EXIT_ART) continue;
+        items.push({ name: f, prop: { ...g.template, ...place(f), ...(name === 'animals' ? { behavior: { type: 'pet' as const } } : {}), sprite: f, x: 0, y: 0 } });
       }
     }
     // floor and wall pieces (rugs, stairs, pictures, windows, shelves) go in a tab of their own;
@@ -153,6 +168,7 @@ export function buildPalette(assets: Assets, content: Content): Category[] {
   // custom shop pieces (what they sell and how they look: Customize, when placed; given their own id)
   const [stall, shop, counter] = shopPieces(content);
   out.find((c) => c.name === 'Town')?.items.push(
+    { name: 'exit', prop: { sprite: EXIT_ART, x: 0, y: 0, collider: null } }, // painted to size: see the editor
     { name: 'well', prop: { sprite: 'water_well_ready', x: 0, y: 0, collider: 'well', behavior: { type: 'draw_water' } } }, stall, shop);
   out.find((c) => c.name === 'Furniture')?.items.push(counter);
   // people to talk to: each character and guest, standing (their line is set in the map file)
@@ -165,10 +181,7 @@ export function buildPalette(assets: Assets, content: Content): Category[] {
       return { name: who, prop: { sprite: f, x: 0, y: 0, collider: 'npc', behavior: { type: 'talk', who: name, line: 'Hello there!' } } };
     }),
   });
-  // harvestable forage comes from gamedata, with its behavior attached
-  out.push({
-    name: 'Forage',
-    items: Object.keys(content.forageNodes).map((n) => ({ name: n, prop: { x: 0, y: 0, collider: 'forage', behavior: { type: 'forage', node: n } } })),
-  });
+  // wild plants to pick (from gamedata), with their behavior attached
+  out.push({ name: 'Forage', items: foragePieces(content) });
   return out;
 }

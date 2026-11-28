@@ -3,12 +3,11 @@
  * terrain blends into every other terrain it touches, whatever the mix.
  *
  *   .  grass   d  dirt (roads, paths)   f  farmland   c  cobblestone   s  town-square pavers   w  water
- *   b  bridge deck (wooden planks laid over water, railed along its sides)
  *   r  rock wall (a retaining wall of stone)   k  earth bank (a natural wall of soil and stones)
  *   e  earth wall (a cliff of the land: a raised level, its grass or dirt lip hanging over a shaded face)
  *   -  nothing (not yet built: the map is only what's painted, and its edges blend into the dark)
  *
- * Terrain is layered, bottom to top: grass, dirt, farmland, cobble, pavers, water, bridge deck, rock, bank, earth wall. Each terrain's shape comes
+ * Terrain is layered, bottom to top: grass, dirt, farmland, cobble, pavers, water, rock, bank, earth wall. Each terrain's shape comes
  * from its painted cells (see field.ts): one cell is a narrow-path-sized patch, and painting more
  * cells widens it. Each pixel shows its top layer, with edge colours where layers meet (dirt lip,
  * grass fringe, kerbs, earth bank, foam, shallows); textures and colours come from the art pack.
@@ -19,9 +18,9 @@
  * is drawn more fully: the grass (or dirt) on its top hangs over the face in a ragged lip with a dark
  * line under it, the face darkens toward its foot, its left side catches the light and its right side
  * is in shade, its bottom corners are rounded off, and it casts a soft shadow on the ground below.
- * A bridge deck is ground laid across water, as long as it's painted: its planks run across the way it
- * goes (the longer way of the painted run), with a rail along each side that's over water and open
- * ends on land (the end pieces are props), and its edge and shadow on the water to its south.
+ * A bridge deck lies over the ground (its own grid, see LayoutGround.deck): plain planks over whole
+ * cells, whatever's under them, water too, and walkable. It has no edges; its planks run across the way
+ * it goes (the longer way of the painted run), so a narrow one-cell path of it reads as a footbridge.
  * Water and rock collision is the layer itself, per pixel. Walking speed depends on the surface:
  * slow on grass and farmland, normal on dirt, fast on cobbles and pavers.
  * Painting can update just the changed area.
@@ -45,12 +44,11 @@ const FARM = 2;
 const COBBLE = 3;
 const PAVERS = 4;
 const WATER = 5;
-const DECK = 6;
-const ROCK = 7;
-const BANK = 8;
-const CLIFF = 9;
+const ROCK = 6;
+const BANK = 7;
+const CLIFF = 8;
 /** Nothing: unpainted (shown as the dark beyond, and not walkable). */
-const VOID = 10;
+const VOID = 9;
 /** Rock walls, earth banks and earth walls stand up out of the ground. */
 const WALL_CHS = new Set(['r', 'k', 'e']);
 const isWall = (t: number) => t >= ROCK && t <= CLIFF;
@@ -62,14 +60,15 @@ const SHADE = 0.7;
 const FACE_DEPTH = 24;
 const CLIFF_SHADOW = 6;
 /** Walking speed on each layer (1 = dirt). */
-const SPEED = [0.8, 1, 0.8, 1.25, 1.25, 1, 1.15, 1, 1, 1, 1];
+const SPEED = [0.8, 1, 0.8, 1.25, 1.25, 1, 1, 1, 1, 1];
+/** Walking speed on a bridge deck. */
+const DECK_SPEED = 1.15;
 const LAYERS: Array<{ ch: string; layer: number; wobble: number }> = [
   { ch: 'd', layer: DIRT, wobble: 0.22 },
   { ch: 'f', layer: FARM, wobble: 0.04 },
   { ch: 'c', layer: COBBLE, wobble: 0.04 },
   { ch: 's', layer: PAVERS, wobble: 0.04 },
   { ch: 'w', layer: WATER, wobble: 0.2 },
-  { ch: 'b', layer: DECK, wobble: 0 }, // sawn planks: whole cells (see update)
   { ch: 'r', layer: ROCK, wobble: 0.03 }, // laid stone: near-straight
   { ch: 'k', layer: BANK, wobble: 0.22 }, // natural: it wanders
   { ch: 'e', layer: CLIFF, wobble: 0.12 }, // the land's own edge: gently uneven
@@ -140,8 +139,11 @@ export class TileMap implements Ground {
   private readonly waterTiles = new Set<number>();
   private waterDebug: HTMLCanvasElement | null = null;
 
-  /** rows: the layout's own grid (the editor changes it, then calls repaint). */
-  constructor(private readonly rows: string[], assets: Assets) {
+  private readonly rows: string[];
+
+  /** ground: the layout's own grids (the editor changes them, then calls repaint). */
+  constructor(private readonly ground: { rows: string[]; deck?: string[] }, assets: Assets) {
+    const rows = (this.rows = ground.rows);
     this.h = rows.length;
     this.w = rows[0].length;
     rows.forEach((r, i) => {
@@ -172,6 +174,15 @@ export class TileMap implements Ground {
     this.update((i - 2) * CELL, (j - 2) * CELL, 5 * CELL, 5 * CELL);
   }
 
+  /**
+   * Redraw after bridge deck was laid or taken up at fine cell (i, j): its row and column, all along
+   * (which way the planks run on the deck there follows how far it goes each way).
+   */
+  repaintDeck(i: number, j: number): void {
+    this.update(0, j * CELL, this.pixelW, CELL);
+    this.update(i * CELL, 0, CELL, this.pixelH);
+  }
+
   /** Recompute layers for an area (plus the margin edge colours look at), then colour and show it. */
   private update(x: number, y: number, w: number, h: number): void {
     const X0 = Math.max(0, x - 2);
@@ -195,8 +206,7 @@ export class TileMap implements Ground {
         let t = GRASS;
         let u = GRASS;
         for (const l of tests) {
-          // a bridge deck is sawn planks: whole cells, square-ended; the rest are smooth shapes
-          if (l.layer === DECK ? !l.is(Math.floor(px / CELL), Math.floor(py / CELL)) : !inside(l.is, this.w, this.h, px, py, l.wobble)) continue;
+          if (!inside(l.is, this.w, this.h, px, py, l.wobble)) continue;
           t = l.layer;
           if (!isWall(l.layer)) u = l.layer;
         }
@@ -225,7 +235,7 @@ export class TileMap implements Ground {
         let all = true;
         for (let py = ty * TILE; py < ty * TILE + TILE && all; py++) {
           for (let px = tx * TILE; px < tx * TILE + TILE; px++) {
-            if (px >= this.pixelW || py >= this.pixelH || this.top[py * W + px] !== WATER) {
+            if (px >= this.pixelW || py >= this.pixelH || this.top[py * W + px] !== WATER || this.deckAt(px, py)) {
               all = false;
               break;
             }
@@ -249,6 +259,12 @@ export class TileMap implements Ground {
     for (let y = y0; y < y1; y++) {
       for (let x = x0; x < x1; x++) {
         const i = y * W + x;
+        if (this.deckAt(x, y)) {
+          // a bridge deck: plain planks over whatever's under it
+          const c = this.deckPixel(x, y);
+          out.set([c[0], c[1], c[2], 255], i * 4);
+          continue;
+        }
         if (top[i] === VOID) {
           out[i * 4 + 3] = 0; // nothing here (yet): the dark beyond shows
           continue;
@@ -303,18 +319,8 @@ export class TileMap implements Ground {
           else if (this.above[i] === ROCK_TOP) col = here === ROCK ? e.rock_ledge : e.dirt_lip;
         } else if (here === WATER) {
           src = kit.bases.water[v];
-          if (up === DECK) col = e.deck_edge; // a bridge's edge, and its shadow on the water below
-          else if (at(x, y - 2) === DECK || at(x, y - 3) === DECK) shadeK *= 0.6;
-          else if (up !== WATER) col = e.foam;
+          if (up !== WATER) col = e.foam;
           else if (left !== WATER || right !== WATER || at(x, y - 2) !== WATER) col = e.shallows;
-        } else if (here === DECK) {
-          const c = this.deckPixel(x, y);
-          const o = i * 4;
-          out[o] = c[0] * shadeK;
-          out[o + 1] = c[1] * shadeK;
-          out[o + 2] = c[2] * shadeK;
-          out[o + 3] = 255;
-          continue;
         } else if (down === WATER) col = e.bank;
         else if (at(x, y + 2) === WATER) col = e.bank_low;
         else if (here === PAVERS) {
@@ -352,9 +358,14 @@ export class TileMap implements Ground {
     }
   }
 
-  /** Whether the bridge deck painted at fine cell (i, j) runs north-south (its longer run), not east-west. */
+  /** Whether a world pixel is under a bridge deck. */
+  private deckAt(x: number, y: number): boolean {
+    return this.ground.deck?.[Math.floor(y / CELL)]?.[Math.floor(x / CELL)] === 'b';
+  }
+
+  /** Whether the bridge deck at fine cell (i, j) runs north-south (its longer run), not east-west. */
   private deckRunsNS(i: number, j: number): boolean {
-    const deck = (a: number, b: number) => a >= 0 && b >= 0 && a < this.w && b < this.h && this.rows[b][a] === 'b';
+    const deck = (a: number, b: number) => this.ground.deck?.[b]?.[a] === 'b';
     const run = (di: number, dj: number) => {
       let n = 0;
       while (n < 64 && deck(i + di * (n + 1), j + dj * (n + 1))) n++;
@@ -363,34 +374,9 @@ export class TileMap implements Ground {
     return run(0, -1) + run(0, 1) > run(-1, 0) + run(1, 0);
   }
 
-  /**
-   * A bridge deck pixel: its planks run across the way it goes (the texture is boards for a north-south
-   * bridge, turned for an east-west one), with a rail four pixels wide along each side over water:
-   * outlined, lit along its top, shading the deck inside it, with a post every tile.
-   */
+  /** A bridge deck pixel: plain planks laid across the way it runs (the texture's boards, turned for an east-west deck). */
   private deckPixel(x: number, y: number): [number, number, number] {
-    const e = this.kit.edges;
     const ns = this.deckRunsNS(Math.floor(x / CELL), Math.floor(y / CELL));
-    // how far the deck goes on toward one side (up to 4 pixels), if the painted cell past its side is water
-    // (whole cells, so a rail runs straight and unbroken along the water, and stops where the bank begins)
-    const cell = (i: number, j: number) => (i >= 0 && j >= 0 && i < this.w && j < this.h ? this.rows[j][i] : '-');
-    const side = (dx: number, dy: number) => {
-      let i = Math.floor(x / CELL);
-      let j = Math.floor(y / CELL);
-      while (cell(i + dx, j + dy) === 'b') {
-        i += dx;
-        j += dy;
-      }
-      if (cell(i + dx, j + dy) !== 'w') return -1;
-      const n = dx < 0 ? x - i * CELL : dx > 0 ? (i + 1) * CELL - 1 - x : dy < 0 ? y - j * CELL : (j + 1) * CELL - 1 - y;
-      return n < 4 ? n : -1;
-    };
-    // the near (north or west) rail is lit on its outer half; the far (south or east) one shows its shaded face
-    const near = ns ? side(-1, 0) : side(0, -1);
-    const far = ns ? side(1, 0) : side(0, 1);
-    const post = ((ns ? y : x) & 15) < 2;
-    if (near >= 0) return near === 0 ? e.deck_outline : post && near < 3 ? e.deck_rail_dark : [e.deck_outline, e.deck_rail_light, e.deck_rail, e.deck_rail_dark][near];
-    if (far >= 0) return far === 0 ? e.deck_outline : post && far < 3 ? e.deck_rail_dark : [e.deck_outline, e.deck_rail_dark, e.deck_rail, e.deck_rail_light][far];
     const d = this.kit.bases.deck.data;
     const t = (ns ? ((y & 31) * TILE) + (x & 31) : ((x & 31) * TILE) + (y & 31)) * 4;
     return [d[t], d[t + 1], d[t + 2]];
@@ -459,7 +445,9 @@ export class TileMap implements Ground {
     const y1 = Math.ceil(rect.y + rect.h) - 1;
     for (let y = y0; y <= y1; y++) {
       const row = y * this.pixelW;
-      for (let x = x0; x <= x1; x++) if (this.top[row + x] === WATER || this.top[row + x] >= ROCK) return true; // water, walls, nothing
+      for (let x = x0; x <= x1; x++) {
+        if ((this.top[row + x] === WATER || this.top[row + x] >= ROCK) && !this.deckAt(x, y)) return true; // water, walls, nothing
+      }
     }
     return false;
   }
@@ -467,6 +455,7 @@ export class TileMap implements Ground {
   /** How fast you walk on the ground at a world pixel (1 = dirt). */
   speedAt(x: number, y: number): number {
     if (x < 0 || y < 0 || x >= this.pixelW || y >= this.pixelH) return 1;
+    if (this.deckAt(Math.floor(x), Math.floor(y))) return DECK_SPEED;
     return SPEED[this.top[Math.floor(y) * this.pixelW + Math.floor(x)]];
   }
 
