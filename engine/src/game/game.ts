@@ -451,10 +451,15 @@ export class Game {
     return s;
   }
 
-  /** Switch scenes immediately (used under the fade, and by the editor to open a map). */
-  enter(id: string, spawnId: string): void {
+  /**
+   * Switch scenes immediately (used under the fade, and by the editor to open a map). No spawn: the
+   * middle of the map (the editor, opening a new map with no way in yet).
+   */
+  enter(id: string, spawnId?: string): void {
     const scene = this.getScene(id);
-    const spawn = scene.spawns[spawnId];
+    const spawn = spawnId === undefined
+      ? { x: Math.round(scene.ground.pixelW / 2) - 16, y: Math.round(scene.ground.pixelH / 2) - 25, facing: 'down' as const }
+      : scene.spawns[spawnId];
     if (!spawn) throw new Error(`Scene "${id}" has no spawn "${spawnId}"`);
     this.scene = scene;
     this.entities = [...scene.props, this.player];
@@ -635,8 +640,10 @@ export class Game {
     const action = this.target?.interaction();
     if (this.target && action && !this.dialog.open && !this.transition) {
       const p = this.player.at(alpha);
-      drawPrompt(r, this.assets, this.input, 'interact', action.label, Math.round(p.x + 16 - cx), Math.round(p.y - cy - 24), this.time);
-      if (action.alt) drawPrompt(r, this.assets, this.input, 'cook', action.alt.label, Math.round(p.x + 16 - cx), Math.round(p.y - cy - 48), this.time);
+      // over the player's head: the action, and above it any second action
+      const px = Math.round(p.x + 16 - cx);
+      const h = drawPrompt(r, this.assets, this.input, 'interact', action.label, px, Math.round(p.y - cy - 2), this.time);
+      if (action.alt) drawPrompt(r, this.assets, this.input, 'cook', action.alt.label, px, Math.round(p.y - cy - 4 - h), this.time);
       const a = this.target.useArea();
       if (this.debug && a) r.rect(a.x - cx, a.y - cy, a.w, a.h, '#fbf236');
     }

@@ -28,7 +28,7 @@
  */
 import { Nudge } from '../core/nudge';
 import type { Action } from '../core/input';
-import { overlaps, type Rect } from '../core/geom';
+import type { Rect } from '../core/geom';
 import { VIEW_H, VIEW_W } from '../core/renderer';
 import type { Game } from '../game/game';
 import { artRect, layoutSpawns, passageSpawn, placeProp, propFrames } from '../game/build';
@@ -48,7 +48,7 @@ import { Customize, type Customization } from './customize';
 import { validate, type Issue } from './validate';
 import { History } from './history';
 import { keepDrafts, restoreDrafts } from './drafts';
-import { exitArea, linkExit } from './exits';
+import { exitArea, linkExit, mapPixels } from './exits';
 import { growRoom, growTiles, trimRoom, type Shift } from './roomfit';
 import { canTurnFreely, facingOf, normalise, turn, withFacing } from '../world/turn';
 import { blankRoom, ensureWayBack, isPassage, passageKind, roomNameFor, size } from './passages';
@@ -676,7 +676,9 @@ export class Editor {
     }
     p.x = Math.round(p.x / this.snap) * this.snap;
     p.y = Math.round(p.y / this.snap) * this.snap;
-    if (!p.layer) this.magnet(p); // floor and wall pieces go exactly where they're put...
+    // standing pieces pull flush against walls and shore, except in free snap (exactly where they're put);
+    // floor and wall pieces always go exactly where they're put...
+    if (!p.layer && this.snap !== 1) this.magnet(p);
     else if (p.layer === 'wall' && isPassage(p)) p.y = Math.ceil(p.y / TILE) * TILE; // ...but a door stands on the floor
     return p;
   }
@@ -1534,7 +1536,13 @@ export class Editor {
     const p = here.props[index];
     const { assets, content } = this.game;
     if (p.sprite === undefined) p.sprite = propFrames(p, assets, content)[0]; // keep its look once its shop behavior goes
-    const entry = Object.keys(layoutSpawns(inside, assets, content))[0];
+    // where you come in: its first spawn, or (a new interior with no way in yet) its middle
+    let entry = Object.keys(layoutSpawns(inside, assets, content))[0];
+    if (entry === undefined) {
+      const { w, h } = mapPixels(inside);
+      entry = `from_${here.id}`;
+      inside.spawns[entry] = { x: Math.floor(w / TILE / 2), y: Math.floor(h / TILE / 2), facing: 'down' };
+    }
     p.behavior = { type: 'enter', to: interiorId, spawn: entry };
     // the doorstep, the way in and where you come back out all come from the building now (see
     // game/build.ts entrance): drop any old ones written for it
@@ -1800,10 +1808,7 @@ export class Editor {
       } else r.sprite(frame, at.x - cx, at.y - cy, 0.7);
       const c = this.solidOf(gp);
       if (c) {
-        const bad = scene.ground.blocks(c) || scene.props.some((p) => {
-          const pc = p.collider();
-          return pc ? overlaps(pc, c) : false;
-        });
+        const bad = scene.ground.blocks(c); // pieces may overlap each other, not stand in walls or water
         r.rect(c.x - cx, c.y - cy, c.w, c.h, bad ? '#ff3030' : '#6abe30');
       }
     }

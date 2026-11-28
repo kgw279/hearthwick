@@ -78,8 +78,14 @@ export interface ShopTheme { stall: string; shop: string; pool: StockEntry[]; sh
 export type ShopKind = 'stall' | 'shop' | 'counter';
 /** One: its name, the art it can take, and how it's placed (its collider; a building's door area). */
 export interface ShopPiece { name: string; looks: string[]; prop: Partial<PlacedProp> }
-/** The most goods a general store (several themes) has out at a time. */
-const GENERAL_SHELF = 12;
+/**
+ * How much a custom shop has out. A stall has a handful of its theme's goods at a time (the theme's
+ * shelf; a general stall up to STALL_SHELF); a shop (a building or a counter) has far more: as many of
+ * its goods as SHOP_SHELF allows (so most or all of them), SHOP_STOCK times as many of each.
+ */
+const STALL_SHELF = 8;
+const SHOP_SHELF = 24;
+const SHOP_STOCK = 2;
 
 /**
  * A comfort a guest staying the night may ask for in their room: a piece of furniture there (by art
@@ -253,8 +259,9 @@ export class Content {
 
   /**
    * A custom shop piece placed in a map (its own id) selling one theme or several (a general store):
-   * made a shop like any other, with its own stock under "<id>:<themes>" (so changing what it sells is a
-   * fresh start). Its goods are every theme's; it's open from the earliest opening to the latest close.
+   * made a shop like any other, with its own stock under "<id>:<kind>:<themes>" (so changing what it
+   * sells is a fresh start). A shop carries much more than a stall (see SHOP_SHELF). Its goods are
+   * every theme's; it's open from the earliest opening to the latest close.
    * Returns the shop's id.
    */
   customShop(id: string, themes: string[], kind: ShopKind): string {
@@ -265,17 +272,17 @@ export class Content {
       if (!t) throw new Error(`Unknown shop theme "${name}"`);
       return t;
     });
-    const pool = [...new Map(ts.flatMap((t) => t.pool).map((e) => [e.item, e])).values()];
+    const stall = kind === 'stall';
+    const goods = [...new Map(ts.flatMap((t) => t.pool).map((e) => [e.item, e])).values()];
+    const pool = stall ? goods : goods.map((e) => ({ ...e, daily_qty: e.daily_qty * SHOP_STOCK }));
     const one = ts.length === 1 ? ts[0] : null;
-    const key = `${id}:${sorted.join('+')}`;
+    const key = `${id}:${kind}:${sorted.join('+')}`;
     const shop = (this.shops[key] ??= {
-      name: '', building: null, buys: pool.map((e) => e.item), market: false, pool, always: [],
-      shelf: one ? one.shelf : Math.min(GENERAL_SHELF, ts.reduce((n, t) => n + t.shelf, 0)),
+      name: '', building: null, buys: pool.map((e) => e.item), market: stall, pool, always: [],
+      shelf: stall ? (one ? one.shelf : Math.min(STALL_SHELF, ts.reduce((n, t) => n + t.shelf, 0))) : Math.min(SHOP_SHELF, pool.length),
       hours: [Math.min(...ts.map((t) => t.hours[0])), Math.max(...ts.map((t) => t.hours[1]))],
     });
-    const stall = kind === 'stall';
     shop.name = one ? (stall ? one.stall : one.shop) : stall ? 'General Stall' : 'General Store';
-    shop.market = stall;
     return key;
   }
 

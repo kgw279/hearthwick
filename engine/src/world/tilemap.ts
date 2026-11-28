@@ -54,6 +54,8 @@ const WALL_CHS = new Set(['r', 'k', 'e']);
 const isWall = (t: number) => t >= ROCK && t <= CLIFF;
 /** Rows of a wall's column that show its top (the ground painted there) before its face begins. */
 const ROCK_TOP = 7;
+/** How far onto a wall's top (its ground-coloured upper rows) you can walk before its edge stops you (px). */
+const WALK_ONTO = 4;
 /** How dark the shade at the foot of rock is (multiplies the ground's colour). */
 const SHADE = 0.7;
 /** An earth wall's face: how far down its rows are counted (for its shading), its shadow's reach below it. */
@@ -446,7 +448,10 @@ export class TileMap implements Ground {
     for (let y = y0; y <= y1; y++) {
       const row = y * this.pixelW;
       for (let x = x0; x <= x1; x++) {
-        if ((this.top[row + x] === WATER || this.top[row + x] >= ROCK) && !this.deckAt(x, y)) return true; // water, walls, nothing
+        const t = this.top[row + x];
+        // the first few rows of a wall's top are walkable, so you can go right up to its edge
+        if (isWall(t) && this.above[row + x] < WALK_ONTO) continue;
+        if ((t === WATER || t >= ROCK) && !this.deckAt(x, y)) return true; // water, walls, nothing
       }
     }
     return false;

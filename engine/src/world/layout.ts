@@ -171,9 +171,6 @@ export function checkLayout(l: Layout, file = l?.id ?? '?'): Layout {
   for (const k of Object.keys(g)) if (!fields.includes(k)) fail(`ground.${k}`, 'is not a ground field');
 
   if (!l.spawns || typeof l.spawns !== 'object') fail('spawns', 'must be an object');
-  if (Object.keys(l.spawns).length === 0 && !l.props?.some((p) => p.behavior?.type === 'stairs' || p.behavior?.type === 'door')) {
-    fail('spawns', 'needs at least one spawn (or stairs or a door to arrive by)');
-  }
   for (const [k, s] of Object.entries(l.spawns)) {
     num(s.x, `spawns.${k}.x`);
     num(s.y, `spawns.${k}.y`);

@@ -1,6 +1,6 @@
 /**
  * Layout checks the editor runs after every change:
- *   overlap      two props' colliders overlap, or a collider sits on ground you can't stand on
+ *   off the floor  a prop's collider sits on ground you can't stand on (props may overlap each other)
  *   unreachable  a spawn, exit or usable prop the player can't walk to from the scene's first spawn
  *   dead end     an exit whose destination map or spawn doesn't exist
  *   off the wall a wall piece (picture, window, shelf) that isn't on a wall face (indoors)
@@ -40,16 +40,9 @@ export function validate(
   for (const ex of scene.exits) {
     if (!exists(ex.to, ex.spawn)) issues.push({ text: `exit leads nowhere (${ex.to}/${ex.spawn}): link a door or stairs to it`, rects: [ex.area] });
   }
-  const joins = (a: string, b: string) => a.startsWith('fence') && b.startsWith('fence');
   const solids = scene.props.map((p, i) => ({ i, c: p.collider() })).filter((s): s is { i: number; c: Rect } => !!s.c);
 
   for (let a = 0; a < solids.length; a++) {
-    for (let b = a + 1; b < solids.length; b++) {
-      if (joins(names[solids[a].i], names[solids[b].i])) continue; // fence pieces are built to join
-      if (overlaps(solids[a].c, solids[b].c)) {
-        issues.push({ text: `${names[solids[a].i]} overlaps ${names[solids[b].i]}`, rects: [solids[a].c, solids[b].c] });
-      }
-    }
     if (scene.ground.blocks(solids[a].c)) issues.push({ text: `${names[solids[a].i]} stands off the floor`, rects: [solids[a].c] });
   }
 

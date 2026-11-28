@@ -5,17 +5,28 @@ import { VIEW_W, VIEW_H } from '../core/renderer';
 import type { Action, Input } from '../core/input';
 import { drawText, measure, wrap, LINE_HEIGHT } from './text';
 
-/** A dark pill with the button glyph and a label, e.g. [A] Harvest. */
-export function drawPrompt(r: Renderer, assets: Assets, input: Input, action: Action, label: string, cx: number, y: number, time: number): void {
+/**
+ * A dark pill with the button glyph and a label, e.g. [A] Harvest, centred on cx with its bottom at y, drawn
+ * at half size where the screen has the pixels for it (two or more per logical pixel), else full size.
+ * Returns its height as drawn.
+ */
+export function drawPrompt(r: Renderer, assets: Assets, input: Input, action: Action, label: string, cx: number, y: number, time: number): number {
   const glyph = input.glyph(action);
   const pulse = Math.floor(time * 3) % 2 === 1 && assets.has(`${glyph}_pressed`);
   const g = assets.frame(pulse ? `${glyph}_pressed` : glyph);
   const w = 6 + g.w + 4 + measure(label) + 5;
   const h = 22;
-  const x = Math.round(cx - w / 2);
-  r.nine('panel_dark', x, y, w, h);
-  r.sprite(g, x + 4, y + (h - g.h) / 2);
-  drawText(r, assets, label, x + 6 + g.w + 3, y + 6);
+  const k = r.unit >= 2 ? 0.5 : 1;
+  const c = r.ctx;
+  c.save();
+  c.translate(Math.round(cx), Math.round(y - h * k));
+  c.scale(k, k);
+  const x = Math.round(-w / 2);
+  r.nine('panel_dark', x, 0, w, h);
+  r.sprite(g, x + 4, Math.round((h - g.h) / 2));
+  drawText(r, assets, label, x + 6 + g.w + 3, 6);
+  c.restore();
+  return h * k;
 }
 
 export class DialogBox {

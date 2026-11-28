@@ -32,8 +32,9 @@ export function shopSign(content: Content, assets: Assets, themes: string[], kin
   // where the board goes, from the art's top-left
   const at = kind === 'shop' ? { x: 45, y: 32 } : { x: Math.round(b.x + b.w / 2 - W / 2), y: b.y - (kind === 'stall' ? H - 1 : H + 1) };
   return (r: Renderer, x: number, y: number, time: number) => {
-    const sx = Math.round(x + at.x);
-    const sy = Math.round(y + at.y);
+    // where the art is drawn (snapped as the renderer snaps it), so the sign moves with it exactly
+    const sx = r.snap(x) + at.x;
+    const sy = r.snap(y) + at.y;
     const c = r.ctx;
     if (kind === 'shop') r.rect(sx - 1, sy - 2, W + 3, 1, OUTLINE, true); // the bracket it hangs from
     else r.rect(sx + W / 2 - 1, sy + H, 2, 2, OUTLINE, true); // its post

@@ -268,11 +268,7 @@ export class Furnish {
     const fp = this.footprint(p);
     if (!fp) return !g.blocks({ x: p.x - 2, y: p.y - 4, w: 4, h: 4 });
     if (g.blocks(fp) || overlaps(fp, player.feet())) return false;
-    if (scene.blockers.some((b) => overlaps(fp, b))) return false;
-    return !scene.props.some((q) => {
-      const c = q.collider();
-      return c !== null && overlaps(fp, c);
-    });
+    return !scene.blockers.some((b) => overlaps(fp, b)); // other pieces may overlap it
   }
 
   /** The carried piece, where it would go (drawn in depth order with everything else). */
