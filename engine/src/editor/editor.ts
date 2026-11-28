@@ -466,9 +466,11 @@ export class Editor {
     this.itemIndex[this.cat] = (this.itemIndex[this.cat] + d + n) % n;
   }
 
-  private cycleSnap(): void {
-    this.snap = SNAPS[(SNAPS.indexOf(this.snap) + 1) % SNAPS.length];
+  /** Step the snap setting (d: 1 next, -1 previous); returns its name. */
+  private cycleSnap(d = 1): string {
+    this.snap = SNAPS[(SNAPS.indexOf(this.snap) + d + SNAPS.length) % SNAPS.length];
     this.say(`Snap: ${snapName(this.snap)}`);
+    return snapName(this.snap);
   }
 
   // ------------------------------------------------------------------ props
@@ -832,9 +834,11 @@ export class Editor {
     return BRUSHES[this.brushSize];
   }
 
-  private cycleBrush(): void {
-    this.brushSize = (this.brushSize + 1) % BRUSHES.length;
+  /** Step the brush size (d: 1 bigger, -1 smaller, round again); returns it ("3x3"). */
+  private cycleBrush(d = 1): string {
+    this.brushSize = (this.brushSize + d + BRUSHES.length) % BRUSHES.length;
     this.say(`Brush ${this.brushCells}x${this.brushCells}`);
+    return `${this.brushCells}x${this.brushCells}`;
   }
 
   /** Paint (or erase) a brush's worth of cells round the cursor. */
@@ -1087,8 +1091,8 @@ export class Editor {
         { label: 'Copy for chat', note: here, run: () => void this.copyForChat() },
         { label: 'Undo', disabled: !this.history.canUndo, run: () => this.undo() },
         { label: 'Redo', disabled: !this.history.canRedo, run: () => this.redo() },
-        { label: 'Snap', note: snapName(this.snap), run: () => this.cycleSnap() },
-        { label: 'Brush size', note: `${this.brushCells}x${this.brushCells}`, run: () => this.cycleBrush() },
+        { label: 'Snap', note: snapName(this.snap), run: () => void this.cycleSnap(), cycle: (d) => this.cycleSnap(d) },
+        { label: 'Brush size', note: `${this.brushCells}x${this.brushCells}`, run: () => void this.cycleBrush(), cycle: (d) => this.cycleBrush(d) },
         { label: 'Export as file', note: `${here}.json`, run: () => this.exportFile() },
         { label: 'New map', run: () => this.newMapMenu() },
         { label: 'Open map', run: () => this.openMenu() },
@@ -1319,7 +1323,19 @@ export class Editor {
     canvas.addEventListener('wheel', (e) => {
       if (!this.active) return;
       e.preventDefault();
-      if (this.menu.open) return;
+      if (this.menu.open) {
+        // a setting under the pointer steps one option per wheel notch
+        const m = toView(e);
+        const px = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 300 : 1);
+        if (Math.sign(px) !== Math.sign(this.wheel)) this.wheel = 0;
+        this.wheel += px;
+        while (Math.abs(this.wheel) >= WHEEL_NOTCH) {
+          const d = Math.sign(this.wheel);
+          this.wheel -= d * WHEEL_NOTCH;
+          this.menu.wheel(m.x, m.y, d);
+        }
+        return;
+      }
       if (this.picking && !e.ctrlKey && !e.shiftKey) {
         const rows = Math.ceil(this.entries().length / this.pickCols);
         this.pickScroll = Math.max(0, Math.min(rows - PICK_ROWS, this.pickScroll + Math.sign(e.deltaY)));

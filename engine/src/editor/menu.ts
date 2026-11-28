@@ -1,7 +1,9 @@
 /**
  * The editor's menu: a stack of pages of choices, plus a one-line text prompt (for naming maps).
  * Driven by actions (up/down, interact, back), so keyboard, mouse and controller all work: D-pad or
- * arrows move, A / E / Enter / click choose, B / Esc go back a page.
+ * arrows move, A / E / Enter / click choose, B goes back a page, Esc closes the menu. A setting with
+ * several options (snap, brush size) changes in place and the menu stays open: click it, scroll the
+ * wheel over it, or left / right.
  */
 import type { Input } from '../core/input';
 import type { Renderer } from '../core/renderer';
@@ -16,6 +18,8 @@ export interface MenuItem {
   disabled?: boolean;
   /** Short grey note after the label. */
   note?: string;
+  /** A setting with several options: step to the next (1) or previous (-1); returns the option now set. */
+  cycle?: (d: number) => string;
 }
 export interface MenuPage { title: string; items: MenuItem[] }
 
@@ -97,7 +101,9 @@ export class Menu {
     const top = this.pages[this.pages.length - 1];
     if (!top) return;
     if (input.pressed('back')) {
-      this.pages.pop();
+      // Esc closes the menu; B (a controller) goes back a page
+      if (input.device === 'gamepad') this.pages.pop();
+      else this.close();
       return;
     }
     const n = top.page.items.length;
@@ -113,9 +119,28 @@ export class Menu {
     if (input.pressed('up')) step(-1);
     if (input.pressed('down')) step(1);
     if (input.pressed('interact')) this.choose(top.index);
+    if (input.pressed('left')) this.cycle(top.index, -1);
+    if (input.pressed('right')) this.cycle(top.index, 1);
+  }
+
+  /** Step a setting's option (the menu stays open); false if the item isn't a setting. */
+  private cycle(i: number, d: number): boolean {
+    const item = this.pages[this.pages.length - 1]?.page.items[i];
+    if (!item?.cycle || item.disabled) return false;
+    item.note = item.cycle(d);
+    return true;
+  }
+
+  /** The mouse wheel over the menu: steps the setting under it. True if the wheel was the menu's. */
+  wheel(x: number, y: number, d: number): boolean {
+    if (!this.open) return false;
+    const row = this.rows.find((r) => y >= r.y && y < r.y + ROW && x >= this.box.x && x < this.box.x + this.box.w);
+    if (row) this.cycle(row.i, d);
+    return true;
   }
 
   private choose(i: number): void {
+    if (this.cycle(i, 1)) return;
     const top = this.pages[this.pages.length - 1];
     const item = top?.page.items[i];
     if (!item || item.disabled) return;
@@ -163,8 +188,9 @@ export class Menu {
       drawText(r, assets, (i === index ? '> ' : '  ') + it.label, x + 10, ry + 2);
       ctx.globalAlpha = 1;
       if (it.note) {
-        ctx.globalAlpha = 0.6;
-        drawText(r, assets, it.note, x + W - 10 - measure(it.note), ry + 2);
+        const note = it.cycle ? `< ${it.note} >` : it.note; // a setting: its option, to step through
+        ctx.globalAlpha = it.cycle ? 0.9 : 0.6;
+        drawText(r, assets, note, x + W - 10 - measure(note), ry + 2);
         ctx.globalAlpha = 1;
       }
     });
