@@ -22,6 +22,7 @@ import content_supplies
 import content_furniture
 import content_rooms
 import content_plates
+import art_foliage
 import content_shops
 import art_kitchen
 import art_supplies
@@ -379,6 +380,8 @@ def build():
         # themes for the custom shops and stalls placed in maps (content_shops.py)
         'shop_themes': content_shops.themes(items, shops),
         'shop_looks': content_shops.LOOKS,
+        # bridge pieces: where on each you can walk (x, y, w, h in its cell), over water too (art_foliage.py)
+        'bridge_decks': art_foliage.BRIDGE_DECKS,
         # guest rooms: what a room needs, and the comforts a guest staying the night may ask for
         'rooms': content_rooms.data(),
         'rules': {'odd_tag': D.ODD_RULE,

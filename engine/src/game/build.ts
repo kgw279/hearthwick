@@ -54,7 +54,7 @@ export const COLLIDERS: Record<string, Rect> = {
   fence_end_l: { x: 14, y: 21, w: 18, h: 6 }, fence_end_r: { x: 0, y: 21, w: 18, h: 6 }, fence_v: { x: 13, y: 0, w: 6, h: 32 }, lamppost: { x: 13, y: 24, w: 6, h: 5 },
   well: { x: 6, y: 18, w: 20, h: 10 }, signpost: { x: 13, y: 24, w: 6, h: 4 }, market_stall: { x: 2, y: 20, w: 28, h: 8 },
   // houses and shops: the lower half of their 64x64 art
-  house: { x: 4, y: 30, w: 56, h: 30 }, forage: { x: 9, y: 22, w: 14, h: 6 }, npc: { x: 10, y: 22, w: 12, h: 6 },
+  house: { x: 4, y: 30, w: 56, h: 30 }, trunk: { x: 18, y: 54, w: 12, h: 6 }, forage: { x: 9, y: 22, w: 14, h: 6 }, npc: { x: 10, y: 22, w: 12, h: 6 },
   hitching_post: { x: 4, y: 20, w: 24, h: 6 }, chicken_coop: { x: 5, y: 20, w: 22, h: 8 }, hay_bale: { x: 6, y: 18, w: 20, h: 8 },
   feed_trough: { x: 5, y: 20, w: 22, h: 6 }, big_animal: { x: 7, y: 22, w: 18, h: 6 },
   block: { x: 2, y: 22, w: 28, h: 8 }, small: { x: 8, y: 23, w: 16, h: 6 }, table: { x: 0, y: 20, w: 32, h: 8 },
@@ -336,9 +336,19 @@ export function buildScene(layout: Layout, assets: Assets, content: Content, hoo
       blockers.push(...link.rails);
     }
   }
+  // bridge pieces carry you over water: their decks are walkable whatever the ground under them
+  const g = ground ?? buildGround(layout.ground, assets);
+  if (g instanceof TileMap) {
+    g.setDecks(layout.props.flatMap((p) => {
+      const d = typeof p.sprite === 'string' ? content.bridgeDecks[p.sprite] : undefined;
+      if (!d) return [];
+      const at = placeProp(p, p.sprite as string, assets);
+      return [{ x: at.x + d[0], y: at.y + d[1], w: d[2], h: d[3] }];
+    }));
+  }
   return {
     id: layout.id,
-    ground: ground ?? buildGround(layout.ground, assets),
+    ground: g,
     props: seatTops(layout, layout.props.map((p) => buildProp(p, assets, content, hooks)), assets, content),
     spawns: layoutSpawns(layout, assets, content),
     exits,

@@ -65081,6 +65081,44 @@
       "house_green"
     ]
   },
+  "bridge_decks": {
+    "bridge_ew_left": [
+      0,
+      11,
+      32,
+      13
+    ],
+    "bridge_ew_mid": [
+      0,
+      11,
+      32,
+      13
+    ],
+    "bridge_ew_right": [
+      0,
+      11,
+      32,
+      13
+    ],
+    "bridge_ns_top": [
+      8,
+      0,
+      16,
+      32
+    ],
+    "bridge_ns_mid": [
+      8,
+      0,
+      16,
+      32
+    ],
+    "bridge_ns_bottom": [
+      8,
+      0,
+      16,
+      32
+    ]
+  },
   "rooms": {
     "comforts": {
       "two_pillows": {

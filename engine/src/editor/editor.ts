@@ -42,7 +42,7 @@ import { unwrapWalls, wallNear, wrapWalls } from '../world/room';
 import { drawSlot } from '../ui/items';
 import { Nav } from '../ui/screen';
 import { Menu, type MenuPage } from './menu';
-import { buildPalette, type Category } from './palette';
+import { buildPalette, type Category, type PaletteItem } from './palette';
 import { blankInterior, blankOutdoor, UNLINKED } from './templates';
 import { ShopStyle, type StyleChange } from './shopStyle';
 import { validate, type Issue } from './validate';
@@ -126,6 +126,10 @@ export class Editor {
   private time = 0;
   private readonly nudger = new Nudge(); // D-pad nudging (same feel as nudging a carried piece)
   private lastPainted = '';
+  /** Typed into the piece picker: pieces from every tab whose names match (empty: the tab's pieces). */
+  private search = '';
+  /** Which search result is chosen. */
+  private searchSel = 0;
   /** The window for a custom shop's theme and look, while it's open. */
   private styling: ShopStyle | null = null;
   /** A stroke is under way: painting needs a fresh press (not a button still held from choosing a brush). */
@@ -154,6 +158,7 @@ export class Editor {
     this.itemIndex = this.palette.map(() => 0);
     this.history = new History(game.layouts, this.unsaved);
     this.listenMouse(game.renderer.ctx.canvas);
+    this.listenSearch();
     this.listenKeys();
   }
 
@@ -216,13 +221,27 @@ export class Editor {
 
   /** Index of the selected slot in the current tab. */
   private selected(): number {
+    if (this.searching) return this.searchSel;
     if (this.tool !== 'ground') return this.itemIndex[this.cat];
     return this.groundTab.idx.indexOf(this.brush);
   }
 
-  /** Entries of the current tab: thumbnails and names (pieces, or ground brushes). */
+  /** Searching the picker: something typed while it's open. */
+  private get searching(): boolean {
+    return this.picking && this.search.length > 0;
+  }
+
+  /** Every piece, in every tab, whose name has what's typed in it (spaces match underscores). */
+  private results(): Array<{ cat: number; index: number; item: PaletteItem }> {
+    const q = this.search.toLowerCase().replace(/ /g, '_');
+    return this.palette.flatMap((c, cat) => c.items.map((item, index) => ({ cat, index, item })))
+      .filter((r) => r.item.name.toLowerCase().includes(q) || this.palette[r.cat].name.toLowerCase() === q.replace(/_/g, ' '));
+  }
+
+  /** Entries of the current tab (or the search's results): thumbnails and names (pieces, or ground brushes). */
   private entries(): Array<{ draw: (x: number, y: number) => void; name: string }> {
     const r = this.game.renderer;
+    if (this.searching) return this.results().map((res) => ({ name: `${res.item.name}  (${this.palette[res.cat].name})`, draw: (x, y) => this.thumb(res.item.prop, x, y) }));
     if (this.tool === 'ground') {
       const all = GROUND_CHARS[this.layout.ground.type];
       return this.groundTab.idx.map((i) => all[i]).map((c) => ({
@@ -251,7 +270,16 @@ export class Editor {
   }
 
   private pickSet(i: number): void {
-    if (this.tool === 'ground') this.gpos[this.groundTabIndex] = i;
+    if (this.searching) {
+      // a search result: take up that piece (its tab, and it in the tab)
+      const res = this.results()[i];
+      this.searchSel = i;
+      if (res) {
+        if (this.tool === 'ground') this.selectTab(this.groundTabs.length + res.cat);
+        this.cat = res.cat;
+        this.itemIndex[res.cat] = res.index;
+      }
+    } else if (this.tool === 'ground') this.gpos[this.groundTabIndex] = i;
     else this.itemIndex[this.cat] = i;
     const row = Math.floor(i / this.pickCols);
     if (row < this.pickScroll) this.pickScroll = row;
@@ -263,6 +291,7 @@ export class Editor {
     const input = this.game.input;
     if (input.pressed('back') || input.pressed('recipes') || (input.device !== 'gamepad' && input.pressed('menu'))) {
       this.picking = false;
+      this.search = '';
       return;
     }
     if (input.pressed('cat_prev') || input.pressed('tab_prev')) this.stepTab(-1);
@@ -277,7 +306,26 @@ export class Editor {
       if (d.y) j = i + d.y * cols >= 0 && i + d.y * cols < n ? i + d.y * cols : i;
       this.pickSet(j);
     }
-    if (input.pressed('interact')) this.picking = false;
+    if (input.pressed('interact')) {
+      if (this.searching) this.pickSet(this.searchSel);
+      this.picking = false;
+      this.search = '';
+    }
+  }
+
+  /** Typing while the picker is open searches it (the keys don't reach the game). */
+  private listenSearch(): void {
+    window.addEventListener('keydown', (e) => {
+      if (!this.active || !this.picking || this.menu.open) return;
+      const k = e.key;
+      const typed = k.length === 1 && /[a-zA-Z0-9 _-]/.test(k) && !(k === ' ' && !this.search);
+      if (!typed && !(k === 'Backspace' && this.search)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      this.search = k === 'Backspace' ? this.search.slice(0, -1) : (this.search + k).slice(0, 24);
+      this.searchSel = 0;
+      this.pickScroll = 0;
+    }, { capture: true });
   }
 
   private close(): void {
@@ -1462,12 +1510,14 @@ export class Editor {
     if (t) {
       this.selectTab(t.index);
       this.pickScroll = 0;
+      this.search = '';
       return;
     }
     const i = this.pickSlotUnder(m);
     if (i >= 0) {
       this.pickSet(i);
       this.picking = false;
+      this.search = '';
     }
   }
 
@@ -1648,6 +1698,12 @@ export class Editor {
     r.ctx.globalAlpha = 1;
     r.nine('panel_dark', b.x, b.y, b.w, b.h);
     drawText(r, assets, 'Pieces', b.x + 11, b.y + 9);
+    // the search: type to find any piece, in any tab
+    const caret = Math.floor(this.time * 2) % 2 ? '_' : ' ';
+    const q = this.search ? `Search: ${this.search}${caret}  (${this.results().length})` : 'Type to search';
+    r.ctx.globalAlpha = this.search ? 1 : 0.55;
+    drawText(r, assets, q, b.x + b.w - 11 - measure(q), b.y + 9);
+    r.ctx.globalAlpha = 1;
 
     // tabs: Floors, Walls, then groups; the strip scrolls so the current tab is always on screen
     const names = this.tabNames;
@@ -1667,7 +1723,7 @@ export class Editor {
         break;
       }
       this.tabs.push({ x: tx, y: ty, w, index: i });
-      r.nine(i === this.tab ? 'tab_active' : 'tab_inactive', tx, ty, w, TAB_H);
+      r.nine(i === this.tab && !this.searching ? 'tab_active' : 'tab_inactive', tx, ty, w, TAB_H);
       drawText(r, assets, names[i], tx + 5, ty + 4);
       tx += w + 2;
     }

@@ -18,6 +18,7 @@ from art_service import SERVICE  # noqa: E402
 from art_tags import ICONS as TAG_ICONS  # noqa: E402
 from art_cliffs import CLIFFS  # noqa: E402
 from art_houses import HOUSES  # noqa: E402
+from art_foliage import TREES, FOLIAGE, BRIDGES  # noqa: E402
 from sprites import TILES, PROPS, grass  # noqa: E402
 from sprites2 import AUTOTILES, BUILDINGS, STATIONS, VARIANTS, grass_v, dirt_v, water_v, corner_mask  # noqa: E402
 from sprites3 import CHARACTERS, CHAR_LOOKS, CHAR_VIEWS, INTERIOR  # noqa: E402
@@ -63,6 +64,9 @@ def build_groups(data):
         # the houses are drawn at building size now (art_houses.py), not with the small props
         'props': ([(n, f()) for n, f in PROPS + TOWN_PROPS if not n.startswith('house_')], 32, 32, 8, 'grass'),
         'forage': ([(f'{n}_{st}', f(st == 'ready')) for n, f, _ in FORAGE for st in ('ready', 'harvested')], 32, 32, 8, 'grass'),
+        'trees': ([(n, f()) for n, f in TREES], 48, 64, 8, 'grass'),
+        'foliage': ([(n, f()) for n, f in FOLIAGE], 32, 32, 8, 'grass'),
+        'bridges': ([(n, f()) for n, f in BRIDGES], 32, 32, 8, 'grass'),
         'walls': ([(n, f()) for n, f in WALL_KIT], 32, 32, 10, 'floor'),
         'interior_walls': ([(n, f()) for n, f in WALL_KIT2 + IWALLS], 32, 32, 18, 'void'),
         'floor_transitions': ([(n, f()) for n, f in FLOOR_TRANSITIONS], 32, 32, 16, None),

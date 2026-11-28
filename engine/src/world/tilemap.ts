@@ -389,16 +389,25 @@ export class TileMap implements Ground {
     }
   }
 
-  /** True if a world-space rectangle touches any water pixel or leaves the map. */
+  /** Bridge decks: walkable whatever the ground under them (set when the scene is built). */
+  private decks: Rect[] = [];
+
+  setDecks(decks: Rect[]): void {
+    this.decks = decks;
+  }
+
+  /** True if a world-space rectangle touches any water, wall or unbuilt pixel (off a bridge deck) or leaves the map. */
   blocks(rect: Rect): boolean {
     if (rect.x < 0 || rect.y < 0 || rect.x + rect.w > this.pixelW || rect.y + rect.h > this.pixelH) return true;
     const x0 = Math.floor(rect.x);
     const x1 = Math.ceil(rect.x + rect.w) - 1;
     const y0 = Math.floor(rect.y);
     const y1 = Math.ceil(rect.y + rect.h) - 1;
+    const decks = this.decks.filter((d) => d.x < x1 + 1 && d.y < y1 + 1 && d.x + d.w > x0 && d.y + d.h > y0);
+    const onDeck = (x: number, y: number) => decks.some((d) => x >= d.x && y >= d.y && x < d.x + d.w && y < d.y + d.h);
     for (let y = y0; y <= y1; y++) {
       const row = y * this.pixelW;
-      for (let x = x0; x <= x1; x++) if (this.top[row + x] >= WATER) return true; // water and rock
+      for (let x = x0; x <= x1; x++) if (this.top[row + x] >= WATER && !onDeck(x, y)) return true; // water and rock
     }
     return false;
   }

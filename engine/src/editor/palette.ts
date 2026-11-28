@@ -18,6 +18,8 @@ const FLOOR = /rug|runner|mat\b|doormat|carpet|^stairs_/;
 const WALL = /^deco_|^wall_|^shelf_jars$|^room_plaque$/;
 /** Art that sits on top of furniture: place settings and things set on a table. */
 const TOP = /^place_setting|^salt_cellar|^pepper_mill/;
+/** Low plants you walk through. */
+const WALK_THROUGH = /^(tall_grass|reeds|wildflowers|mushroom_ring)$/;
 /** Old art no longer offered: tables with the dishes drawn on (tables are bare now, with place settings set on them). */
 const RETIRED = /^dining_table/;
 
@@ -33,6 +35,10 @@ function placement(name: string): Partial<PlacedProp> {
   if (WALL.test(name)) return { layer: 'wall' };
   if (TOP.test(name)) return { layer: 'top' };
   if (name === 'wash_tub') return { behavior: { type: 'wash' } };
+  if (/^bridge_(ew|ns)_/.test(name)) return { layer: 'floor' }; // walked on (its deck carries you over water)
+  if (WALK_THROUGH.test(name)) return { collider: null };
+  if (/_tree$|^sapling$/.test(name)) return { collider: 'trunk' }; // a big tree blocks at its trunk
+  if (/_(ready|harvested)$/.test(name)) return { collider: 'forage' }; // a wild plant's look, without harvesting
   if (name === 'fireplace') return { behavior: { type: 'hearth' } }; // guests wait by it; it has its own menu
   if (/^table_\d$/.test(name)) return { collider: name }; // a table blocks its whole top, not just its legs
   if (/^house_/.test(name)) return { collider: 'house' };
@@ -45,7 +51,9 @@ const GROUPS: Array<{ name: string; sheets: string[]; template: Template; living
   { name: 'Furniture', sheets: ['furniture', 'interior', 'stairs', 'tableware'], template: {} },
   { name: 'Tables', sheets: ['tables', 'chairs'], template: {} },
   { name: 'Kitchen', sheets: ['stations', 'plating', 'animated'], template: {} },
-  { name: 'Town', sheets: ['props', 'buildings', 'farm', 'carts', 'wagons', 'wagons_ns'], template: {} },
+  { name: 'Town', sheets: ['props', 'buildings', 'bridges', 'farm', 'carts', 'wagons', 'wagons_ns'], template: {} },
+  // trees, bushes, rocks; and every wild plant's look (ready, and picked: the nest with eggs, and without)
+  { name: 'Nature', sheets: ['trees', 'foliage', 'forage'], template: {} },
   { name: 'Animals', sheets: ['animals', 'ambient'], template: {}, living: true },
   { name: 'Food', sheets: ['food'], template: { collider: null } },
 ];
@@ -91,7 +99,7 @@ export function buildPalette(assets: Assets, content: Content): Category[] {
     }
     // floor and wall pieces (rugs, stairs, pictures, windows, shelves) go in a tab of their own;
     // things set on tables stay with the tables
-    const isDecor = (it: PaletteItem) => it.prop.layer === 'floor' || it.prop.layer === 'wall';
+    const isDecor = (it: PaletteItem) => (it.prop.layer === 'floor' || it.prop.layer === 'wall') && !/^bridge_/.test(it.name);
     decor.push(...items.filter(isDecor));
     const standing = items.filter((it) => !isDecor(it));
     if (standing.length) out.push({ name: g.name, items: standing });
