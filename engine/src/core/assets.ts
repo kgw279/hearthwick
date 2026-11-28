@@ -24,10 +24,11 @@ interface AtlasJson { sheets: Record<string, SheetJson>; ui: Record<string, Shee
 
 /** terrain.json: shapes and edge colours the ground compositor uses (written by the art pipeline). */
 export interface TerrainData {
-  bases: { grass: string[]; dirt: string[]; cobble: string[]; pavers: string[]; water: string[]; cliff_face: string; cliff_earth: string };
+  bases: { grass: string[]; dirt: string[]; cobble: string[]; pavers: string[]; water: string[]; cliff_face: string; cliff_earth: string; cliff_wall: string };
   edges: {
     dirt_lip: string; grass_fringe: string; bank: string; bank_low: string; foam: string; shallows: string;
     cobble_kerb: string; pavers_kerb: string; flagstone_edge: string; rock_outline: string; rock_ledge: string; rock_shadow: string;
+    wall_outline: string; wall_light: string; wall_grass_lip: string; wall_dirt_lip: string; wall_under_lip: string;
   };
   /** Plain interior floor textures. */
   floors: { wood: string; stone: string };

@@ -4,15 +4,19 @@
  *
  *   .  grass   d  dirt (roads, paths)   f  farmland   c  cobblestone   s  town-square pavers   w  water
  *   r  rock wall (a retaining wall of stone)   k  earth bank (a natural wall of soil and stones)
+ *   e  earth wall (a cliff of the land: a raised level, its grass or dirt lip hanging over a shaded face)
  *
- * Terrain is layered, bottom to top: grass, dirt, farmland, cobble, pavers, water, rock, bank. Each terrain's shape comes
+ * Terrain is layered, bottom to top: grass, dirt, farmland, cobble, pavers, water, rock, bank, earth wall. Each terrain's shape comes
  * from its painted cells (see field.ts): one cell is a narrow-path-sized patch, and painting more
  * cells widens it. Each pixel shows its top layer, with edge colours where layers meet (dirt lip,
  * grass fringe, kerbs, earth bank, foam, shallows); textures and colours come from the art pack.
  * Rock walls and earth banks stand up out of the ground. Along the upper edge of one is its top: the
  * ground painted there (grass, dirt, cobbles...), drawn as that ground with no edge, so it runs on
  * seamlessly from the ground above; below that is its face, so painting it taller makes a taller wall.
- * The face is outlined at its sides and foot, shades the ground at its foot, and blocks.
+ * The face is outlined at its sides and foot, shades the ground at its foot, and blocks. An earth wall
+ * is drawn more fully: the grass (or dirt) on its top hangs over the face in a ragged lip with a dark
+ * line under it, the face darkens toward its foot, its left side catches the light and its right side
+ * is in shade, its bottom corners are rounded off, and it casts a soft shadow on the ground below.
  * Water and rock collision is the layer itself, per pixel. Walking speed depends on the surface:
  * slow on grass and farmland, normal on dirt, fast on cobbles and pavers.
  * Painting can update just the changed area.
@@ -38,14 +42,19 @@ const PAVERS = 4;
 const WATER = 5;
 const ROCK = 6;
 const BANK = 7;
-/** Rock walls and earth banks: everything from ROCK up stands up out of the ground. */
+const CLIFF = 8;
+/** Rock walls, earth banks and earth walls: everything from ROCK up stands up out of the ground. */
+const WALL_CHS = new Set(['r', 'k', 'e']);
 const isWall = (t: number) => t >= ROCK;
 /** Rows of a wall's column that show its top (the ground painted there) before its face begins. */
 const ROCK_TOP = 7;
 /** How dark the shade at the foot of rock is (multiplies the ground's colour). */
 const SHADE = 0.7;
+/** An earth wall's face: how far down its rows are counted (for its shading), its shadow's reach below it. */
+const FACE_DEPTH = 24;
+const CLIFF_SHADOW = 6;
 /** Walking speed on each layer (1 = dirt). */
-const SPEED = [0.8, 1, 0.8, 1.25, 1.25, 1, 1, 1];
+const SPEED = [0.8, 1, 0.8, 1.25, 1.25, 1, 1, 1, 1];
 const LAYERS: Array<{ ch: string; layer: number; wobble: number }> = [
   { ch: 'd', layer: DIRT, wobble: 0.22 },
   { ch: 'f', layer: FARM, wobble: 0.04 },
@@ -54,6 +63,7 @@ const LAYERS: Array<{ ch: string; layer: number; wobble: number }> = [
   { ch: 'w', layer: WATER, wobble: 0.2 },
   { ch: 'r', layer: ROCK, wobble: 0.03 }, // laid stone: near-straight
   { ch: 'k', layer: BANK, wobble: 0.22 }, // natural: it wanders
+  { ch: 'e', layer: CLIFF, wobble: 0.12 }, // the land's own edge: gently uneven
 ];
 
 function rgb(hex: string): [number, number, number] {
@@ -65,7 +75,7 @@ function rgb(hex: string): [number, number, number] {
 interface Kit {
   bases: {
     grass: ImageData[]; flowers: ImageData; dirt: ImageData[]; farm: ImageData; cobble: ImageData[]; pavers: ImageData[]; water: ImageData[];
-    cliffFace: ImageData; cliffEarth: ImageData;
+    cliffFace: ImageData; cliffEarth: ImageData; cliffWall: ImageData;
   };
   edges: Record<keyof Assets['terrain']['edges'], [number, number, number]>;
 }
@@ -93,7 +103,7 @@ function kitFor(assets: Assets): Kit {
     bases: {
       grass: t.bases.grass.map(pixels), flowers: pixels('grass_flowers'), dirt: t.bases.dirt.map(pixels), farm: pixels('farmland'),
       cobble: t.bases.cobble.map(pixels), pavers: t.bases.pavers.map(pixels), water: t.bases.water.map(pixels),
-      cliffFace: pixels(t.bases.cliff_face), cliffEarth: pixels(t.bases.cliff_earth),
+      cliffFace: pixels(t.bases.cliff_face), cliffEarth: pixels(t.bases.cliff_earth), cliffWall: pixels(t.bases.cliff_wall),
     },
     edges: Object.fromEntries(Object.entries(t.edges).map(([k, v]) => [k, rgb(v)])) as Kit['edges'],
   };
@@ -114,7 +124,7 @@ export class TileMap implements Ground {
   private readonly under: Uint8Array;
   /** Per pixel: what shows there (a wall's top shows the ground under it; its face shows the wall). */
   private readonly surf: Uint8Array;
-  /** Per pixel: how many wall pixels lie straight above (counted up to ROCK_TOP + 1). */
+  /** Per pixel: how many wall pixels lie straight above (counted up to ROCK_TOP + FACE_DEPTH). */
   private readonly above: Uint8Array;
   /** Map tiles (32px) that are entirely open water: drawn with the animated water frames. */
   private readonly waterTiles = new Set<number>();
@@ -155,11 +165,21 @@ export class TileMap implements Ground {
   /** Recompute layers for an area (plus the margin edge colours look at), then colour and show it. */
   private update(x: number, y: number, w: number, h: number): void {
     const X0 = Math.max(0, x - 2);
-    const Y0 = Math.max(0, y - ROCK_TOP - 3); // edge colours and rock tops look this far up
+    const Y0 = Math.max(0, y - ROCK_TOP - FACE_DEPTH - 3); // edge colours, wall tops and faces look this far up
     const X1 = Math.min(this.pixelW, x + w + 2);
     const Y1 = Math.min(this.pixelH, y + h + 2);
     const W = this.pixelW;
-    const tests = LAYERS.map((l) => ({ ...l, is: (i: number, j: number) => this.rows[j][i] === l.ch }));
+    // the ground under a wall cell is the ground painted just above the wall (so a wall's top runs on from
+    // the ground above it: dirt above, a dirt top), shaped like any other ground
+    const groundAt = (i: number, j: number): string => {
+      let k = j;
+      while (k >= 0 && WALL_CHS.has(this.rows[k][i])) k--;
+      return k >= 0 ? this.rows[k][i] : '.';
+    };
+    const tests = LAYERS.map((l) => ({
+      ...l,
+      is: isWall(l.layer) ? (i: number, j: number) => this.rows[j][i] === l.ch : (i: number, j: number) => groundAt(i, j) === l.ch,
+    }));
     for (let py = Y0; py < Y1; py++) {
       for (let px = X0; px < X1; px++) {
         let t = GRASS;
@@ -177,7 +197,7 @@ export class TileMap implements Ground {
       for (let px = X0; px < X1; px++) {
         const i = py * W + px;
         let n = 0;
-        while (n <= ROCK_TOP && py - n - 1 >= 0 && isWall(this.top[i - (n + 1) * W])) n++;
+        while (n < ROCK_TOP + FACE_DEPTH && py - n - 1 >= 0 && isWall(this.top[i - (n + 1) * W])) n++;
         this.above[i] = n;
         this.surf[i] = isWall(this.top[i]) && n < ROCK_TOP ? this.under[i] : this.top[i];
       }
@@ -234,9 +254,32 @@ export class TileMap implements Ground {
         const pv = hash2(tx + 3, ty + 11) % kit.bases.cobble.length;
         let src: ImageData | null = null;
         let col: [number, number, number] | null = null;
-        // the ground just below a wall is in its shade
-        const shade = !isWall(here) && (isWall(raw(x, y - 1)) || isWall(raw(x, y - 2)) || isWall(raw(x, y - 3)));
-        if (isWall(here)) {
+        // the ground just below a wall is in its shade (an earth wall's shadow reaches further, and fades)
+        let shadeK = 1;
+        if (!isWall(raw(x, y))) {
+          // (a wall's own top isn't in its shade: only the ground below it)
+          for (let d = 1; d <= CLIFF_SHADOW; d++) {
+            const t = raw(x, y - d);
+            if (!isWall(t)) continue;
+            shadeK = t === CLIFF ? 0.55 + (0.4 * (d - 1)) / CLIFF_SHADOW : d <= 3 ? SHADE : 1;
+            break;
+          }
+        }
+        if (here === CLIFF) {
+          const c = this.cliffPixel(x, y, i);
+          if (c) {
+            const o = i * 4;
+            out[o] = c[0];
+            out[o + 1] = c[1];
+            out[o + 2] = c[2];
+            out[o + 3] = 255;
+            continue;
+          }
+          // a rounded-off corner: the ground there shows
+        }
+        if (here === CLIFF) {
+          src = this.under[i] === DIRT ? kit.bases.dirt[v] : kit.bases.grass[v]; // the ground at a rounded corner
+        } else if (isWall(here)) {
           // the face: outlined at its sides and foot (its top runs on from the ground above, unedged), with
           // a dark ledge where the top drops away into it
           src = here === ROCK ? kit.bases.cliffFace : kit.bases.cliffEarth;
@@ -267,7 +310,7 @@ export class TileMap implements Ground {
           if (near(down) || near(left) || near(right)) col = e.grass_fringe;
         }
         const o = i * 4;
-        const k = shade ? SHADE : 1;
+        const k = shadeK;
         if (col) {
           out[o] = col[0] * k;
           out[o + 1] = col[1] * k;
@@ -281,6 +324,48 @@ export class TileMap implements Ground {
         out[o + 3] = 255;
       }
     }
+  }
+
+  /**
+   * An earth wall's face pixel, or null where its bottom corners are rounded off. Its top rows show the
+   * lip of the ground above hanging over (grass in a ragged fringe, or dirt), with a dark line under it;
+   * then the earth, darker toward the foot, lit along its left side, shaded along its right, outlined.
+   */
+  private cliffPixel(x: number, y: number, i: number): [number, number, number] | null {
+    const W = this.pixelW;
+    const { kit, top } = this;
+    const e = kit.edges;
+    const wall = (px: number, py: number) => px >= 0 && py >= 0 && px < W && py < this.pixelH && top[py * W + px] >= ROCK;
+    const run = (dx: number, dy: number, max: number) => {
+      let n = 0;
+      while (n < max && wall(x + dx * (n + 1), y + dy * (n + 1))) n++;
+      return n;
+    };
+    const left = run(-1, 0, 3);
+    const right = run(1, 0, 3);
+    const foot = run(0, 1, 3);
+    // rounded bottom corners
+    if (foot === 0 && (left === 0 || right === 0)) return null;
+    if (left === 0 || right === 0 || foot === 0) return e.wall_outline;
+    const row = this.above[i] - ROCK_TOP; // rows into the face
+    const tex = (img: ImageData): [number, number, number] => {
+      const t = (((y & 31) * TILE) + (x & 31)) * 4;
+      return [img.data[t], img.data[t + 1], img.data[t + 2]];
+    };
+    // the lip: the ground on top (just above the face) hangs over it
+    const topGround = this.surf[(y - row - 1) * W + x];
+    const grassy = topGround === GRASS;
+    const hang = grassy ? 2 + (hash2(x >> 1, 7) % 4) : 1 + (hash2(x >> 2, 9) % 2);
+    if (row < hang - 1) return tex(grassy ? kit.bases.grass[hash2(x >> 5, (y - row) >> 5) % kit.bases.grass.length] : kit.bases.dirt[0]);
+    if (row === hang - 1) return grassy ? e.wall_grass_lip : e.wall_dirt_lip;
+    if (row === hang) return e.wall_under_lip;
+    // the earth: darker toward the foot, and toward its very bottom
+    let k = 1 - (Math.min(row, FACE_DEPTH) / FACE_DEPTH) * 0.22;
+    if (foot <= 2) k *= 0.8;
+    if (right <= 2) k *= 0.82; // the shaded side
+    if (left === 1) return e.wall_light; // the lit side
+    const c = tex(kit.bases.cliffWall);
+    return [c[0] * k, c[1] * k, c[2] * k];
   }
 
   draw(r: Renderer, camX: number, camY: number, time: number): void {

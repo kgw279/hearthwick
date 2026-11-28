@@ -1337,8 +1337,16 @@ export class Editor {
         return;
       }
       if (this.picking && !e.ctrlKey && !e.shiftKey) {
+        // a row per wheel notch, however many events the mouse or trackpad sends for it
         const rows = Math.ceil(this.entries().length / this.pickCols);
-        this.pickScroll = Math.max(0, Math.min(rows - PICK_ROWS, this.pickScroll + Math.sign(e.deltaY)));
+        const px = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 300 : 1);
+        if (Math.sign(px) !== Math.sign(this.wheel)) this.wheel = 0;
+        this.wheel += px;
+        while (Math.abs(this.wheel) >= WHEEL_NOTCH) {
+          const d = Math.sign(this.wheel);
+          this.wheel -= d * WHEEL_NOTCH;
+          this.pickScroll = Math.max(0, Math.min(rows - PICK_ROWS, this.pickScroll + d));
+        }
         return;
       }
       // one step per wheel notch, however many events the mouse or trackpad sends for it

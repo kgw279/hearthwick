@@ -4,6 +4,8 @@ top), and below that its face, so painting it taller makes a taller wall.
 
   cliff_face   a retaining wall of rock: ledges of grey stone, darker joints between
   cliff_earth  a natural bank: layered soil, bedded stones, roots
+  cliff_wall   an earth wall (a cliff of the land): warm layered earth in wavy bands with fine vertical
+               cracks; the engine adds its grass (or dirt) lip, rounded sides, shading and foot shadow
 """
 from core import Sprite
 
@@ -55,4 +57,34 @@ def cliff_earth():
     return s
 
 
-CLIFFS = [('cliff_face', cliff_face), ('cliff_earth', cliff_earth)]
+def cliff_wall():
+    """An earth wall's face: packed earth in wavy layers of uneven thickness (lit along the top of each,
+    dark in the seam under it), a few short cracks and the odd stone. Tiles both ways."""
+    import math
+    s = Sprite()
+    heights = [7, 9, 6, 10]                                            # the layers' thicknesses: 32 in all, so it tiles
+    tops = [sum(heights[:k]) for k in range(len(heights))]
+    for x in range(32):
+        # each seam wanders up and down along the wall (a whole number of waves across, so it tiles)
+        seams = [(t + round(1.6 * math.sin(2 * math.pi * x / 32 * (1 + k % 2) + k * 1.7))) % 32 for k, t in enumerate(tops)]
+        for y in range(32):
+            # which layer, and how far into it
+            k = max(range(len(seams)), key=lambda q: -((y - seams[q]) % 32))
+            d = (y - seams[k]) % 32
+            c = 'B'
+            if d == 0: c = 'b'                                         # the seam
+            elif d <= 2: c = 'H' if (x + k) % 9 else 'B'               # the lit top of the layer
+            elif d >= heights[k] - 1 and _h(x, y, 22) % 3 == 0: c = 'b'  # crumbling into the seam below
+            s.set(x, y, c)
+    for i in range(4):                                                 # a few short cracks
+        x, y0 = _h(i, 1, 23) % 32, _h(i, 2, 24) % 32
+        for k in range(2 + _h(i, 3, 25) % 3):
+            s.set(x, (y0 + k) % 32, 'b')
+    for i in range(4):                                                 # stones
+        cx, cy = _h(i, 4, 26) % 30, _h(i, 5, 27) % 30
+        for dx, dy, c in ((0, 0, 's'), (1, 0, 'S'), (0, 1, 'S'), (1, 1, 'd')):
+            s.set((cx + dx) % 32, (cy + dy) % 32, c)
+    return s
+
+
+CLIFFS = [('cliff_face', cliff_face), ('cliff_earth', cliff_earth), ('cliff_wall', cliff_wall)]

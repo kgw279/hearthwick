@@ -15,7 +15,7 @@ type Template = Omit<PlacedProp, 'x' | 'y' | 'sprite'>;
 /** Art that lies on the floor (no collider, drawn under everything standing). */
 const FLOOR = /rug|runner|mat\b|doormat|carpet|^stairs_/;
 /** Art that hangs on a wall (no collider, drawn over the wall). */
-const WALL = /^deco_|^wall_|^shelf_jars$/;
+const WALL = /^deco_|^wall_|^shelf_jars$|^room_plaque$/;
 /** Art that sits on top of furniture: place settings and things set on a table. */
 const TOP = /^place_setting|^salt_cellar|^pepper_mill/;
 /** Old art no longer offered: tables with the dishes drawn on (tables are bare now, with place settings set on them). */
@@ -97,6 +97,20 @@ export function buildPalette(assets: Assets, content: Content): Category[] {
     if (standing.length) out.push({ name: g.name, items: standing });
     if (g.name === 'Furniture') out.push({ name: 'Decor', items: decor });
   }
+  // pieces that do something, made from art kept in other sheets: the town well (draws water)
+  out.find((c) => c.name === 'Town')?.items.push({
+    name: 'well', prop: { sprite: 'water_well_ready', x: 0, y: 0, collider: 'well', behavior: { type: 'draw_water' } },
+  });
+  // people to talk to: each character and guest, standing (their line is set in the map file)
+  const people = ['characters', 'guests'].flatMap((n) => bySheet.get(n)?.frames.filter((f) => f.endsWith('_down_idle')) ?? []);
+  out.push({
+    name: 'People',
+    items: people.map((f) => {
+      const who = f.replace(/_down_idle$/, '');
+      const name = who.charAt(0).toUpperCase() + who.slice(1).replace(/_/g, ' ');
+      return { name: who, prop: { sprite: f, x: 0, y: 0, collider: 'npc', behavior: { type: 'talk', who: name, line: 'Hello there!' } } };
+    }),
+  });
   // harvestable forage and the shops come from gamedata, with their behaviors attached
   out.push({
     name: 'Forage',
