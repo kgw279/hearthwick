@@ -43,10 +43,10 @@ import { drawSlot } from '../ui/items';
 import { Nav } from '../ui/screen';
 import { Menu, type MenuPage } from './menu';
 import { buildPalette, type Category } from './palette';
-import { interiorTemplate, outdoorTemplate, SIZES, UNLINKED } from './templates';
+import { blankInterior, blankOutdoor, UNLINKED } from './templates';
 import { validate, type Issue } from './validate';
 import { History } from './history';
-import { growRoom, trimRoom, type Shift } from './roomfit';
+import { growRoom, growTiles, trimRoom, type Shift } from './roomfit';
 import { canTurnFreely, normalise, turn } from '../world/turn';
 import { blankRoom, ensureWayBack, isPassage, passageKind, roomNameFor, size } from './passages';
 
@@ -66,7 +66,8 @@ const WHEEL_NOTCH = 100; // wheel delta (px) per palette step: one notch of a mo
 /** Structure cells that are walls (what erasing in the Walls tab turns back into floor). */
 const WALL_CHARS = new Set(['W', 'S', 'I', 'J']);
 /** How far (px) past an interior's walls the cursor and view reach, so a room can be built out in any direction. */
-const ROOM_REACH = 6 * 32;
+const ROOM_REACH = 6 * 32; // how far past a map's edge the cursor goes (building there grows the map)
+const BRUSHES = [1, 2, 3, 5, 9]; // brush sizes: cells across
 const PAN_SPEED = 260; // screen px per second when panning with WASD / arrows
 const TURN_STEP = 15; // degrees per wheel notch (R held) or right-stick step
 const TURN_FINE = 5; // degrees per notch with Shift too
@@ -124,6 +125,10 @@ export class Editor {
   private time = 0;
   private readonly nudger = new Nudge(); // D-pad nudging (same feel as nudging a carried piece)
   private lastPainted = '';
+  /** Which brush size (BRUSHES): how many cells across a stroke paints. */
+  private brushSize = 0;
+  /** During a stroke: what changed (the room's structure, an outdoor map's size), to rebuild once after. */
+  private strokeChanged: { room: boolean; message?: string; grown: boolean } = { room: false, grown: false };
   /** The current paint stroke has been recorded for undo. */
   private strokeRecorded = false;
   /** Mouse position in logical screen pixels while the mouse is driving the cursor. */
@@ -280,10 +285,10 @@ export class Editor {
     this.game.camera.setWorld(g.pixelW, g.pixelH);
   }
 
-  /** The area the editor works in: the map, and for an interior room to build past its walls. */
+  /** The area the editor works in: the map, and room past its edges to build out into (maps grow). */
   get canvas(): { x0: number; y0: number; x1: number; y1: number } {
     const g = this.game.scene.ground;
-    const r = this.layout.ground.type === 'room' ? ROOM_REACH : 0;
+    const r = ROOM_REACH;
     return { x0: -r, y0: -r, x1: g.pixelW + r, y1: g.pixelH + r };
   }
 
@@ -551,7 +556,19 @@ export class Editor {
     }
   }
 
+  /** Outdoors, the cursor past the map's edge: grow the map to take it in (before placing there). */
+  private coverCursor(): void {
+    const g = this.layout.ground;
+    if (g.type !== 'tiles') return;
+    const tx = Math.floor(this.cursor.x / 32);
+    const ty = Math.floor(this.cursor.y / 32);
+    if (tx >= 0 && ty >= 0 && tx < g.rows[0].length / 2 && ty < g.rows.length / 2) return;
+    this.shifted(growTiles(this.layout, tx, ty, tx, ty));
+    this.changed(undefined, true);
+  }
+
   private primary(): void {
+    this.coverCursor();
     if (this.held) {
       this.layout.props.splice(this.held.from, 0, this.ghost());
       this.held = null;
@@ -810,15 +827,59 @@ export class Editor {
     this.lastPainted = '';
   }
 
+  /** The brush's cells across. */
+  private get brushCells(): number {
+    return BRUSHES[this.brushSize];
+  }
+
+  private cycleBrush(): void {
+    this.brushSize = (this.brushSize + 1) % BRUSHES.length;
+    this.say(`Brush ${this.brushCells}x${this.brushCells}`);
+  }
+
+  /** Paint (or erase) a brush's worth of cells round the cursor. */
   private paint(erase = false): void {
     const { size } = this.brushInfo;
-    let { ch } = this.brushInfo;
-    let cx = Math.floor(this.cursor.x / size);
-    let cy = Math.floor(this.cursor.y / size);
-    const key = `${size}:${cx},${cy}`;
+    const key = `${size}:${Math.floor(this.cursor.x / size)},${Math.floor(this.cursor.y / size)}`;
     if (key === this.lastPainted) return;
-    this.lastPainted = key;
+    const n = this.brushCells;
+    const lo = -Math.floor((n - 1) / 2);
+    this.strokeChanged = { room: false, grown: false };
+    for (let oy = lo; oy < lo + n; oy++) for (let ox = lo; ox < lo + n; ox++) this.paintCell(erase, ox, oy);
+    const c = this.strokeChanged;
+    if (c.room) this.roomChanged(c.message);
+    else if (c.grown) this.changed(undefined, true);
+    // the cursor moves with the map when it grows at the top or left
+    this.lastPainted = `${size}:${Math.floor(this.cursor.x / size)},${Math.floor(this.cursor.y / size)}`;
+  }
+
+  /** The room's walls or floor changed: fitted and rebuilt once the stroke's cells are all painted. */
+  private roomPainted(message?: string): void {
+    this.strokeChanged.room = true;
+    if (message) this.strokeChanged.message = message;
+  }
+
+  /** Paint (or erase) one cell, (ox, oy) cells from the one under the cursor. */
+  private paintCell(erase: boolean, ox: number, oy: number): void {
+    const { size } = this.brushInfo;
+    let { ch } = this.brushInfo;
+    let cx = Math.floor(this.cursor.x / size) + ox;
+    let cy = Math.floor(this.cursor.y / size) + oy;
     const g = this.layout.ground;
+    if (g.type === 'tiles') {
+      // past the edge: painting there (grass too) grows the map, with grass; erasing out there does nothing
+      const tx = Math.floor(cx / 2);
+      const ty = Math.floor(cy / 2);
+      if (tx < 0 || ty < 0 || tx >= g.rows[0].length / 2 || ty >= g.rows.length / 2) {
+        if (erase) return;
+        this.recordStroke();
+        const s = growTiles(this.layout, tx, ty, tx, ty);
+        this.shifted(s);
+        cx += s.dx * 2;
+        cy += s.dy * 2;
+        this.strokeChanged.grown = true;
+      }
+    }
     if (g.type === 'room') {
       // the cursor can be past the room's edge: building there grows the room (outside it, there's
       // nothing to erase or clear)
@@ -840,7 +901,6 @@ export class Editor {
           this.shifted(s);
           cx += s.dx * k;
           cy += s.dy * k;
-          this.lastPainted = `${size}:${cx},${cy}`;
         }
       }
     }
@@ -865,7 +925,7 @@ export class Editor {
       if (!set(ground.rows, cx, cy, ch)) return;
       // outdoors only the painted patch changes: redraw just that, not the whole map
       const map = this.game.scene.ground;
-      if (map instanceof TileMap) map.repaint(cx, cy);
+      if (map instanceof TileMap && !this.strokeChanged.grown) map.repaint(cx, cy); // a grown map is rebuilt whole
       this.unsaved.add(this.layout.id);
       this.checkIn = 0.4;
       return;
@@ -877,7 +937,7 @@ export class Editor {
       // ones only it needed go, and what's left is walled in again
       if (!set(ground.rows, sx, sy, '.')) return;
       ground.rows.splice(0, ground.rows.length, ...unwrapWalls(ground.rows, sx, sy, wallNear(ground.rows, sx, sy, this.wallMat)));
-      this.roomChanged('Floor removed');
+      this.roomPainted('Floor removed');
       return;
     }
     if (size === CELL) {
@@ -888,7 +948,7 @@ export class Editor {
         ground.rows.splice(0, ground.rows.length, ...wrapWalls(ground.rows, sx, sy, this.wallMat));
         changed = true;
       }
-      if (changed) this.roomChanged();
+      if (changed) this.roomPainted();
       return;
     }
     if (erase) {
@@ -898,24 +958,24 @@ export class Editor {
       if (c === 'I' || c === 'J' || between) {
         // an interior wall, or a wall with floor on both sides of it (a pillar, or a wall between two
         // rooms): it comes away, leaving floor
-        if (set(ground.rows, cx, cy, 'f')) this.roomChanged('Wall removed');
+        if (set(ground.rows, cx, cy, 'f')) this.roomPainted('Wall removed');
         return;
       }
       // an outer wall: the room shrinks, as if the floor it walls in were erased (walls follow the floor)
       const f = this.flooredBy(ground.rows, cx, cy);
       if (!f) {
-        if (set(ground.rows, cx, cy, '.')) this.roomChanged('Wall removed');
+        if (set(ground.rows, cx, cy, '.')) this.roomPainted('Wall removed');
         return;
       }
       if (!set(ground.rows, f.x, f.y, '.')) return;
       ground.rows.splice(0, ground.rows.length, ...unwrapWalls(ground.rows, f.x, f.y, wallNear(ground.rows, f.x, f.y, this.wallMat)));
-      this.roomChanged('Room made smaller');
+      this.roomPainted('Room made smaller');
       return;
     }
     // painting floor walls itself in with the material of the last wall brush (plain, outer)
     if ('WI'.includes(ch)) this.wallMat = 'W';
     if ('SJ'.includes(ch)) this.wallMat = 'S';
-    if (set(ground.rows, cx, cy, ch)) this.roomChanged();
+    if (set(ground.rows, cx, cy, ch)) this.roomPainted();
   }
 
   /**
@@ -1028,6 +1088,8 @@ export class Editor {
         { label: 'Undo', disabled: !this.history.canUndo, run: () => this.undo() },
         { label: 'Redo', disabled: !this.history.canRedo, run: () => this.redo() },
         { label: 'Snap', note: snapName(this.snap), run: () => this.cycleSnap() },
+        { label: 'Brush size', note: `${this.brushCells}x${this.brushCells}`, run: () => this.cycleBrush() },
+        { label: 'Export as file', note: `${here}.json`, run: () => this.exportFile() },
         { label: 'New map', run: () => this.newMapMenu() },
         { label: 'Open map', run: () => this.openMenu() },
         { label: 'Rename this map', run: () => this.renamePrompt() },
@@ -1048,27 +1110,27 @@ export class Editor {
     };
   }
 
+  /** A new map is a blank canvas (named for now; rename it when you like). */
   private newMapMenu(): MenuPage {
-    const sized = (kind: 'interior' | 'outdoor'): MenuPage => ({
-      title: kind === 'interior' ? 'New interior' : 'New outdoor map',
-      items: SIZES[kind].map((sz) => ({
-        label: sz.name,
-        note: `${sz.w}x${sz.h}`,
-        run: () => this.menu.ask({
-          title: 'Name the map',
-          value: this.freeId(kind === 'interior' ? 'room' : 'area'),
-          allowed: /[a-z0-9_]/,
-          done: (name) => this.createMap(kind, name, sz.w, sz.h),
-        }),
-      })),
-    });
     return {
       title: 'New map',
       items: [
-        { label: 'Interior', note: 'walled room + door', run: () => sized('interior') },
-        { label: 'Outdoor', note: 'grass', run: () => sized('outdoor') },
+        { label: 'Interior', note: 'blank: paint floor and it walls itself in', run: () => this.createMap('interior') },
+        { label: 'Outdoor', note: 'blank: a patch of grass that grows', run: () => this.createMap('outdoor') },
       ],
     };
+  }
+
+  /** Download the map in view as its file (engine/src/maps/<id>.json). */
+  private exportFile(): void {
+    if (this.held) this.cancelHeld();
+    const id = this.layout.id;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([formatLayout(this.layout)], { type: 'application/json' }));
+    a.download = `${id}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    this.say(`Exported ${id}.json`);
   }
 
   private openMenu(): MenuPage {
@@ -1104,14 +1166,14 @@ export class Editor {
     return false;
   }
 
-  private createMap(kind: 'interior' | 'outdoor', id: string, w: number, h: number): void {
-    if (!this.validId(id)) return;
+  private createMap(kind: 'interior' | 'outdoor'): void {
+    const id = this.freeId(kind === 'interior' ? 'room' : 'area');
     this.history.record();
-    const l = kind === 'interior' ? interiorTemplate(id, w, h) : outdoorTemplate(id, w, h);
-    this.game.layouts.set(id, l);
+    this.game.layouts.set(id, kind === 'interior' ? blankInterior(id) : blankOutdoor(id));
     this.unsaved.add(id);
     this.openMap(id);
-    this.say(`Made ${id}${kind === 'interior' ? ': link a building to it with Door to' : ''}`);
+    this.selectTab(0); // straight to painting ground
+    this.say(`New map ${id}: build away (rename it from the menu)`);
   }
 
   private openMap(id: string): void {
@@ -1287,7 +1349,10 @@ export class Editor {
   /** A click on the bottom bar: the piece in hand opens the picker, the snap button cycles snap. */
   private barClick(m: { x: number; y: number }): boolean {
     if (m.y < VIEW_H - BAR_H) return false;
-    if (m.x >= this.snapButton.x && m.x < this.snapButton.x + this.snapButton.w) this.cycleSnap();
+    if (m.x >= this.snapButton.x && m.x < this.snapButton.x + this.snapButton.w) {
+      if (this.tool === 'ground') this.cycleBrush();
+      else this.cycleSnap();
+    }
     else if (m.x < 6 + SLOT + 2) this.togglePicker();
     return true;
   }
@@ -1363,7 +1428,11 @@ export class Editor {
 
     if (this.tool === 'ground') {
       const { size } = this.brushInfo;
-      r.rect(Math.floor(this.cursor.x / size) * size - cx, Math.floor(this.cursor.y / size) * size - cy, size, size, '#ffffff');
+      const n = this.brushCells;
+      const lo = -Math.floor((n - 1) / 2);
+      const x = (Math.floor(this.cursor.x / size) + lo) * size;
+      const y = (Math.floor(this.cursor.y / size) + lo) * size;
+      r.rect(x - cx, y - cy, size * n, size * n, '#ffffff');
       return;
     }
     const hit = this.held ? -1 : this.propAtCursor();
@@ -1475,7 +1544,7 @@ export class Editor {
     r.ctx.globalAlpha = 0.6;
     drawText(r, assets, this.held ? 'click to put it down' : tabName, 46, y0 + 24);
     r.ctx.globalAlpha = 1;
-    const snapLabel = `Snap: ${snapName(this.snap)}`;
+    const snapLabel = this.tool === 'ground' ? `Brush: ${this.brushCells}x${this.brushCells}` : `Snap: ${snapName(this.snap)}`;
     this.snapButton = { x: VIEW_W - measure(snapLabel) - 18, w: measure(snapLabel) + 12 };
     r.nine('tab_inactive', this.snapButton.x, y0 + 15, this.snapButton.w, TAB_H);
     drawText(r, assets, snapLabel, this.snapButton.x + 6, y0 + 19);
