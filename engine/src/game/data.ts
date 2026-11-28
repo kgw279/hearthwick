@@ -1,5 +1,6 @@
 /** Typed views of the parts of gamedata.json the engine uses. gamedata.json stays the single source of truth. */
 import type { GameData } from '../core/assets';
+import type { PlacedProp } from '../world/layout';
 
 /** Where an item is kept in the inn (see world/containers.ts); dishes are kept on the serving counter. */
 export type Store = 'pantry' | 'shelf' | 'cask' | 'tableware' | 'supply' | 'bedding' | 'furniture';
@@ -72,6 +73,12 @@ export interface ShopData {
  * and as a shop, its goods, how many are out at a time, its hours.
  */
 export interface ShopTheme { stall: string; shop: string; pool: StockEntry[]; shelf: number; hours: [number, number] }
+/** The custom shop pieces placed in maps: a market stall, a shop (a building), a shop counter. */
+export type ShopKind = 'stall' | 'shop' | 'counter';
+/** One: its name, the art it can take, and how it's placed (its collider; a building's door area). */
+export interface ShopPiece { name: string; looks: string[]; prop: Partial<PlacedProp> }
+/** The most goods a general store (several themes) has out at a time. */
+const GENERAL_SHELF = 12;
 
 /**
  * A comfort a guest staying the night may ask for in their room: a piece of furniture there (by art
@@ -97,11 +104,9 @@ export class Content {
   /** Ingredients and prepared items, plus dishes (a bag can hold either). */
   readonly items: Record<string, ItemData>;
   readonly shops: Record<string, ShopData>;
-  /** Themes for custom shops and stalls, and the looks they can have (a stall's colours, shop buildings). */
+  /** Themes for custom shops and stalls, and the pieces that sell them. */
   readonly themes: Record<string, ShopTheme>;
-  readonly looks: { stall: string[]; shop: string[] };
-  /** Bridge pieces (by art): where on each you can walk, over water too ([x, y, w, h] in its cell). */
-  readonly bridgeDecks: Record<string, [number, number, number, number]>;
+  readonly pieces: Record<ShopKind, ShopPiece>;
   readonly forageNodes: Record<string, ForageNodeData>;
   /** Forage spots' names, by id ("Sunny Meadow"). */
   readonly spotNames: Record<string, string>;
@@ -128,8 +133,7 @@ export class Content {
     };
     this.shops = data.shops as Record<string, ShopData>;
     this.themes = data.shop_themes as Record<string, ShopTheme>;
-    this.looks = data.shop_looks as { stall: string[]; shop: string[] };
-    this.bridgeDecks = data.bridge_decks as Record<string, [number, number, number, number]>;
+    this.pieces = data.shop_pieces as Record<ShopKind, ShopPiece>;
     this.forageNodes = data.forage_nodes as Record<string, ForageNodeData>;
     this.spotNames = Object.fromEntries(Object.entries(data.forage_spots as Record<string, { name: string }>).map(([k, v]) => [k, v.name]));
     this.economy = data.economy as Economy;
@@ -238,16 +242,37 @@ export class Content {
     return Math.max(1, Math.round(this.item(id).value * this.economy.sell_ratio));
   }
 
+  /** Which custom shop piece a piece of art is (a stall, a shop, a counter). */
+  shopKind(art: string): ShopKind {
+    const k = (Object.keys(this.pieces) as ShopKind[]).find((kind) => this.pieces[kind].looks.includes(art));
+    if (!k) throw new Error(`"${art}" isn't a custom shop's look`);
+    return k;
+  }
+
   /**
-   * A custom shop or stall placed in a map (its own id) with a theme: made a shop like any other (its own
-   * stock, under "<id>:<theme>", so a new theme is a fresh start). Returns the shop's id.
+   * A custom shop piece placed in a map (its own id) selling one theme or several (a general store):
+   * made a shop like any other, with its own stock under "<id>:<themes>" (so changing what it sells is a
+   * fresh start). Its goods are every theme's; it's open from the earliest opening to the latest close.
+   * Returns the shop's id.
    */
-  customShop(id: string, theme: string, stall: boolean): string {
-    const t = this.themes[theme];
-    if (!t) throw new Error(`Unknown shop theme "${theme}"`);
-    const key = `${id}:${theme}`;
-    const shop = (this.shops[key] ??= { name: '', building: null, buys: t.pool.map((e) => e.item), market: stall, pool: t.pool, always: [], shelf: t.shelf, hours: t.hours });
-    shop.name = stall ? t.stall : t.shop; // the art says which (a stall, or a shop)
+  customShop(id: string, themes: string[], kind: ShopKind): string {
+    if (!themes.length) throw new Error(`Custom shop "${id}" sells nothing`);
+    const sorted = [...new Set(themes)].sort();
+    const ts = sorted.map((name) => {
+      const t = this.themes[name];
+      if (!t) throw new Error(`Unknown shop theme "${name}"`);
+      return t;
+    });
+    const pool = [...new Map(ts.flatMap((t) => t.pool).map((e) => [e.item, e])).values()];
+    const one = ts.length === 1 ? ts[0] : null;
+    const key = `${id}:${sorted.join('+')}`;
+    const shop = (this.shops[key] ??= {
+      name: '', building: null, buys: pool.map((e) => e.item), market: false, pool, always: [],
+      shelf: one ? one.shelf : Math.min(GENERAL_SHELF, ts.reduce((n, t) => n + t.shelf, 0)),
+      hours: [Math.min(...ts.map((t) => t.hours[0])), Math.max(...ts.map((t) => t.hours[1]))],
+    });
+    const stall = kind === 'stall';
+    shop.name = one ? (stall ? one.stall : one.shop) : stall ? 'General Stall' : 'General Store';
     shop.market = stall;
     return key;
   }

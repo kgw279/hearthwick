@@ -42,9 +42,9 @@ import { unwrapWalls, wallNear, wrapWalls } from '../world/room';
 import { drawSlot } from '../ui/items';
 import { Nav } from '../ui/screen';
 import { Menu, type MenuPage } from './menu';
-import { buildPalette, type Category, type PaletteItem } from './palette';
+import { buildPalette, variantsOf, type Category, type PaletteItem, type Variant } from './palette';
 import { blankInterior, blankOutdoor, UNLINKED } from './templates';
-import { ShopStyle, type StyleChange } from './shopStyle';
+import { Customize, type Customization } from './customize';
 import { validate, type Issue } from './validate';
 import { History } from './history';
 import { growRoom, growTiles, trimRoom, type Shift } from './roomfit';
@@ -131,7 +131,9 @@ export class Editor {
   /** Which search result is chosen. */
   private searchSel = 0;
   /** The window for a custom shop's theme and look, while it's open. */
-  private styling: ShopStyle | null = null;
+  private customizing: Customize | null = null;
+  /** Each piece with variants (by its art): all the looks it can take. */
+  private readonly variants: Map<string, Variant[]>;
   /** A stroke is under way: painting needs a fresh press (not a button still held from choosing a brush). */
   private stroking = false;
   /** Which brush size (BRUSHES): how many cells across a stroke paints. */
@@ -156,6 +158,7 @@ export class Editor {
   constructor(private readonly game: Game) {
     this.palette = buildPalette(game.assets, game.content);
     this.itemIndex = this.palette.map(() => 0);
+    this.variants = variantsOf(this.palette);
     this.history = new History(game.layouts, this.unsaved);
     this.listenMouse(game.renderer.ctx.canvas);
     this.listenSearch();
@@ -231,11 +234,13 @@ export class Editor {
     return this.picking && this.search.length > 0;
   }
 
-  /** Every piece, in every tab, whose name has what's typed in it (spaces match underscores). */
+  /** Every piece, in every tab, whose name (or one of its looks) has what's typed in it (spaces match underscores). */
   private results(): Array<{ cat: number; index: number; item: PaletteItem }> {
-    const q = this.search.toLowerCase().replace(/ /g, '_');
+    const plain = (t: string) => t.toLowerCase().replace(/_/g, ' ');
+    const q = plain(this.search);
     return this.palette.flatMap((c, cat) => c.items.map((item, index) => ({ cat, index, item })))
-      .filter((r) => r.item.name.toLowerCase().includes(q) || this.palette[r.cat].name.toLowerCase() === q.replace(/_/g, ' '));
+      .filter((r) => plain(r.item.name).includes(q) || plain(this.palette[r.cat].name) === q
+        || (r.item.variants ?? []).some((v) => plain(v.label).includes(q)));
   }
 
   /** Entries of the current tab (or the search's results): thumbnails and names (pieces, or ground brushes). */
@@ -373,8 +378,8 @@ export class Editor {
       this.updatePicker(dt);
       return;
     }
-    if (this.styling) {
-      if (!this.styling.update(input, dt)) this.styling = null;
+    if (this.customizing) {
+      if (!this.customizing.update(input, dt)) this.customizing = null;
       return;
     }
     const pad = input.device === 'gamepad';
@@ -646,11 +651,11 @@ export class Editor {
     }
     const p = this.ghost();
     if (p.behavior?.type === 'storage' && !p.behavior.id) p.behavior = { ...p.behavior, id: this.newStorageId(p) };
-    if (p.behavior?.type === 'custom_shop' && !p.behavior.id) {
-      p.behavior = { ...p.behavior, id: this.newShopId() };
+    if (p.behavior?.type === 'custom_shop' && !p.behavior.id) p.behavior = { ...p.behavior, id: this.newShopId() };
+    if (this.customizable(p)) {
       this.layout.props.push(p);
       this.changed('Placed');
-      return this.openStyle(this.layout.props.length - 1); // what it sells and how it looks
+      return this.openCustomize(this.layout.props.length - 1); // what it sells, how it looks
     }
     this.layout.props.push(p);
     if (isPassage(p) && !p.behavior) return this.passageToNewRoom(p);
@@ -693,22 +698,52 @@ export class Editor {
     return `${this.layout.id}_shop_${n}`;
   }
 
-  /** Open the window for a custom shop's theme and look. */
-  private openStyle(index: number): void {
-    const p = this.layout.props[index];
-    if (p.behavior?.type !== 'custom_shop') return;
-    const { content, assets } = this.game;
-    this.styling = new ShopStyle(p, content, assets, (c) => this.restyle(p, c), (sprite, x, y) => this.thumb({ sprite, x: 0, y: 0 }, x, y));
+  /** A piece with something to choose: a custom shop piece (what it sells, its look), or one with variants. */
+  private customizable(p: PlacedProp): boolean {
+    return p.behavior?.type === 'custom_shop' || (this.variants.get(String(p.sprite))?.length ?? 0) > 1;
   }
 
-  /** A custom shop's theme or look chosen. */
-  private restyle(p: PlacedProp, c: StyleChange): void {
-    if (p.behavior?.type !== 'custom_shop') return;
+  /** What a customizable piece is now, for the menu: what it sells, or its look. */
+  private customNote(p: PlacedProp): string {
+    const b = p.behavior;
+    if (b?.type === 'custom_shop') return b.themes.length > 1 ? `${b.themes.length} kinds` : this.game.content.themes[b.themes[0]].shop;
+    return this.variants.get(String(p.sprite))?.find((v) => v.sprite === p.sprite)?.label ?? '';
+  }
+
+  /** Open the Customize window for a placed piece. */
+  private openCustomize(index: number): void {
+    const p = this.layout.props[index];
+    if (!this.customizable(p)) return;
+    const { content, assets } = this.game;
+    const title = p.behavior?.type === 'custom_shop'
+      ? content.pieces[content.shopKind(String(p.sprite))].name
+      : this.palette.flatMap((c) => c.items).find((it) => it.variants?.some((v) => v.sprite === p.sprite))?.name ?? label(p);
+    this.customizing = new Customize(p, title, content, assets, this.variants.get(String(p.sprite)) ?? [], (c) => this.customized(p, c),
+      (sprite, x, y) => this.thumb({ sprite, x: 0, y: 0 }, x, y));
+  }
+
+  /**
+   * A placed piece customized: its themes or its look. The picker's piece takes the same choice, so the
+   * next one placed starts out like this one.
+   */
+  private customized(p: PlacedProp, c: Customization): void {
     this.history.record();
-    if (c.theme) p.behavior = { ...p.behavior, theme: c.theme };
     if (c.sprite) p.sprite = c.sprite;
-    const shop = this.game.content.customShop(p.behavior.id, p.behavior.theme, String(p.sprite).startsWith('market_stall'));
-    this.changed(this.game.content.shop(shop).name);
+    if (c.themes && p.behavior?.type === 'custom_shop') p.behavior = { ...p.behavior, themes: c.themes };
+    const { content } = this.game;
+    const b = p.behavior;
+    const kind = b?.type === 'custom_shop' ? content.shopKind(String(p.sprite)) : null;
+    for (const cat of this.palette) {
+      for (const it of cat.items) {
+        const q = it.prop;
+        const same = kind ? q.behavior?.type === 'custom_shop' && content.shopKind(String(q.sprite)) === kind : it.variants?.some((v) => v.sprite === p.sprite);
+        if (!same) continue;
+        q.sprite = p.sprite;
+        if (kind && b?.type === 'custom_shop' && q.behavior?.type === 'custom_shop') q.behavior = { ...q.behavior, themes: [...b.themes] };
+      }
+    }
+    if (b?.type === 'custom_shop') return this.changed(content.shop(content.customShop(b.id, b.themes, kind!)).name);
+    this.changed(this.variants.get(String(p.sprite))?.find((v) => v.sprite === p.sprite)?.label ?? 'Changed');
   }
 
   /** An id for a new container, unique across every map: "<map>_<art>_<n>". */
@@ -1187,10 +1222,10 @@ export class Editor {
         { label: 'Redo', disabled: !this.history.canRedo, run: () => this.redo() },
         { label: 'Snap', note: snapName(this.snap), run: () => void this.cycleSnap(), cycle: (d) => this.cycleSnap(d) },
         { label: 'Brush size', note: `${this.brushCells}x${this.brushCells}`, run: () => void this.cycleBrush(), cycle: (d) => this.cycleBrush(d) },
-        ...(hit >= 0 && this.layout.props[hit].behavior?.type === 'custom_shop' ? [{
-          label: 'Shop: sells & look...',
-          note: (this.layout.props[hit].behavior as { theme: string }).theme,
-          run: () => this.openStyle(hit),
+        ...(hit >= 0 && this.customizable(this.layout.props[hit]) ? [{
+          label: 'Customize...',
+          note: this.customNote(this.layout.props[hit]),
+          run: () => this.openCustomize(hit),
         }] : []),
         { label: 'Export as file', note: `${here}.json`, run: () => this.exportFile() },
         { label: 'New map', run: () => this.newMapMenu() },
@@ -1369,8 +1404,8 @@ export class Editor {
       if (!this.active) return;
       const m = toView(e);
       if (this.menu.pointer(m.x, m.y, false)) return;
-      if (this.styling) {
-        this.styling.pointer(m.x, m.y, null);
+      if (this.customizing) {
+        this.customizing.pointer(m.x, m.y, null);
         return;
       }
       if (this.picking) {
@@ -1399,8 +1434,8 @@ export class Editor {
       if (!this.active) return;
       this.mouse = toView(e);
       if (this.menu.pointer(this.mouse.x, this.mouse.y, e.button === 0)) return;
-      if (this.styling) {
-        if (!this.styling.pointer(this.mouse.x, this.mouse.y, e.button)) this.styling = null;
+      if (this.customizing) {
+        if (!this.customizing.pointer(this.mouse.x, this.mouse.y, e.button)) this.customizing = null;
         return;
       }
       if (this.picking) {
@@ -1630,7 +1665,7 @@ export class Editor {
     }
     this.drawHud();
     this.drawPalette();
-    this.styling?.draw(r);
+    this.customizing?.draw(r);
     this.menu.draw(r, assets, this.game.input, this.time);
   }
 

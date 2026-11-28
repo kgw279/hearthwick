@@ -101,8 +101,8 @@ function wire(b: Behavior, content: Content, hooks: SceneHooks, art = ''): Wired
     case 'market':
       return { interaction: () => ({ label: content.shop(b.shop).name, use: () => hooks.openShop(b.shop) }) };
     case 'custom_shop': {
-      // a stall (the market stall's art) or a shop (a building), selling its theme's goods
-      const shop = content.customShop(b.id, b.theme, art.startsWith('market_stall'));
+      // a stall, a shop (a building) or a counter, by its art; selling its themes' goods
+      const shop = content.customShop(b.id, b.themes, content.shopKind(art));
       return { interaction: () => ({ label: content.shop(shop).name, use: () => hooks.openShop(shop) }) };
     }
     case 'pet':
@@ -336,16 +336,7 @@ export function buildScene(layout: Layout, assets: Assets, content: Content, hoo
       blockers.push(...link.rails);
     }
   }
-  // bridge pieces carry you over water: their decks are walkable whatever the ground under them
   const g = ground ?? buildGround(layout.ground, assets);
-  if (g instanceof TileMap) {
-    g.setDecks(layout.props.flatMap((p) => {
-      const d = typeof p.sprite === 'string' ? content.bridgeDecks[p.sprite] : undefined;
-      if (!d) return [];
-      const at = placeProp(p, p.sprite as string, assets);
-      return [{ x: at.x + d[0], y: at.y + d[1], w: d[2], h: d[3] }];
-    }));
-  }
   return {
     id: layout.id,
     ground: g,

@@ -146,6 +146,12 @@
           "y": 64,
           "w": 32,
           "h": 32
+        },
+        "bridge_deck": {
+          "x": 224,
+          "y": 64,
+          "w": 32,
+          "h": 32
         }
       },
       "seamless": [
@@ -1637,50 +1643,71 @@
           "y": 32,
           "w": 32,
           "h": 32
+        },
+        "blueberry_bush": {
+          "x": 192,
+          "y": 32,
+          "w": 32,
+          "h": 32
+        },
+        "raspberry_bush": {
+          "x": 224,
+          "y": 32,
+          "w": 32,
+          "h": 32
+        },
+        "blackberry_bush": {
+          "x": 0,
+          "y": 64,
+          "w": 32,
+          "h": 32
+        },
+        "gooseberry_bush": {
+          "x": 32,
+          "y": 64,
+          "w": 32,
+          "h": 32
         }
       }
     },
-    "bridges": {
-      "image": "bridges.png",
+    "bridges_ns": {
+      "image": "bridges_ns.png",
       "cell": [
         32,
+        8
+      ],
+      "frames": {
+        "bridge_ns_top": {
+          "x": 0,
+          "y": 0,
+          "w": 32,
+          "h": 8
+        },
+        "bridge_ns_bottom": {
+          "x": 32,
+          "y": 0,
+          "w": 32,
+          "h": 8
+        }
+      }
+    },
+    "bridges_ew": {
+      "image": "bridges_ew.png",
+      "cell": [
+        8,
         32
       ],
       "frames": {
         "bridge_ew_left": {
           "x": 0,
           "y": 0,
-          "w": 32,
-          "h": 32
-        },
-        "bridge_ew_mid": {
-          "x": 32,
-          "y": 0,
-          "w": 32,
+          "w": 8,
           "h": 32
         },
         "bridge_ew_right": {
-          "x": 64,
+          "x": 8,
           "y": 0,
-          "w": 32,
-          "h": 32
-        },
-        "bridge_ns_top": {
-          "x": 96,
-          "y": 0,
-          "w": 32,
-          "h": 32
-        },
-        "bridge_ns_mid": {
-          "x": 128,
-          "y": 0,
-          "w": 32,
-          "h": 32
-        },
-        "bridge_ns_bottom": {
-          "x": 160,
-          "y": 0,
-          "w": 32,
+          "w": 8,
           "h": 32
         }
       }

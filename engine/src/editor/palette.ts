@@ -1,13 +1,16 @@
 /**
  * The editor's palette: everything placeable, grouped the way you'd look for it. Built from the atlas
- * and gamedata at startup, so new art and new forage or shops show up without touching the editor.
+ * and gamedata at startup, so new art and new forage show up without touching the editor.
  */
 import type { Assets } from '../core/assets';
-import type { Content } from '../game/data';
+import type { Content, ShopKind } from '../game/data';
 import type { PlacedProp } from '../world/layout';
 import { CONTAINERS } from '../world/containers';
 
-export interface PaletteItem { name: string; prop: PlacedProp }
+/** One way a piece can look: its art, and what that shows ("with apples", "carrots, picked"). */
+export interface Variant { sprite: string; label: string }
+/** A placeable piece. One with variants is one entry for all of them, customized once it's placed. */
+export interface PaletteItem { name: string; prop: PlacedProp; variants?: Variant[] }
 export interface Category { name: string; items: PaletteItem[] }
 
 type Template = Omit<PlacedProp, 'x' | 'y' | 'sprite'>;
@@ -35,7 +38,7 @@ function placement(name: string): Partial<PlacedProp> {
   if (WALL.test(name)) return { layer: 'wall' };
   if (TOP.test(name)) return { layer: 'top' };
   if (name === 'wash_tub') return { behavior: { type: 'wash' } };
-  if (/^bridge_(ew|ns)_/.test(name)) return { layer: 'floor' }; // walked on (its deck carries you over water)
+  if (/^bridge_(ew|ns)_/.test(name)) return { layer: 'floor' }; // a bridge's end, where its deck meets the bank: walked over
   if (WALK_THROUGH.test(name)) return { collider: null };
   if (/_tree$|^sapling$/.test(name)) return { collider: 'trunk' }; // a big tree blocks at its trunk
   if (/_(ready|harvested)$/.test(name)) return { collider: 'forage' }; // a wild plant's look, without harvesting
@@ -51,34 +54,71 @@ const GROUPS: Array<{ name: string; sheets: string[]; template: Template; living
   { name: 'Furniture', sheets: ['furniture', 'interior', 'stairs', 'tableware'], template: {} },
   { name: 'Tables', sheets: ['tables', 'chairs'], template: {} },
   { name: 'Kitchen', sheets: ['stations', 'plating', 'animated'], template: {} },
-  { name: 'Town', sheets: ['props', 'buildings', 'bridges', 'farm', 'carts', 'wagons', 'wagons_ns'], template: {} },
+  { name: 'Town', sheets: ['props', 'buildings', 'bridges_ns', 'bridges_ew', 'farm', 'carts', 'wagons', 'wagons_ns'], template: {} },
   // trees, bushes, rocks; and every wild plant's look (ready, and picked: the nest with eggs, and without)
   { name: 'Nature', sheets: ['trees', 'foliage', 'forage'], template: {} },
   { name: 'Animals', sheets: ['animals', 'ambient'], template: {}, living: true },
   { name: 'Food', sheets: ['food'], template: { collider: null } },
 ];
 
-/** A shop's building, as placed: it blocks its lower half, and you shop from in front of its door. */
-const BUILDING = { collider: 'house', sortOffset: 60, use: { x: 16, y: 54, w: 32, h: 22 } };
-
 /**
- * Art that belongs to a shop (its building, or the market's stall) comes with that shop wherever it's
- * picked from, so a placed store or stall always opens its shop.
+ * Pieces with variants: one entry in the picker each, with its looks chosen once placed (Customize).
+ * The crops share a plot (any crop, growing or picked); the wild berry bush has berries of several kinds,
+ * or none; every other wild plant is ready, or picked over.
  */
-function shopPlacement(content: Content): Map<string, Partial<PlacedProp>> {
-  const out = new Map<string, Partial<PlacedProp>>();
-  for (const [id, s] of Object.entries(content.shops)) {
-    if (!s.building) continue;
-    if (s.market) out.set(s.building, { collider: s.building, behavior: { type: 'market', shop: id } });
-    else out.set(s.building, { ...BUILDING, behavior: { type: 'shop', shop: id } });
-  }
+const CROPS: Record<string, string> = {
+  carrot_patch: 'carrots', potato_patch: 'potatoes', onion_patch: 'onions', cress_patch: 'cress', herb_patch: 'herbs',
+  oat_patch: 'oats', wild_wheat: 'wheat', tomato_vine: 'tomatoes',
+};
+const BERRIES: Record<string, string> = {
+  berry_bush_ready: 'elderberries', blueberry_bush: 'blueberries', raspberry_bush: 'raspberries', blackberry_bush: 'blackberries',
+  gooseberry_bush: 'gooseberries', berry_bush_harvested: 'no berries',
+};
+/** Wild plants (art "<name>_ready" / "<name>_harvested"): the piece's name, and its two looks. */
+const PAIRS: Record<string, [string, string, string]> = {
+  apple_tree: ['apple tree', 'with apples', 'no apples'], oak_tree: ['acorn oak', 'with acorns', 'no acorns'],
+  bird_nest: ['bird nest', 'with eggs', 'empty'], beehive: ['beehive', 'full of honey', 'no honey'],
+  mushroom_patch: ['mushroom patch', 'mushrooms', 'picked'], fishing_spot: ['fishing spot', 'fish rising', 'still'],
+  game_trail: ['game trail', 'fresh tracks', 'cold'],
+};
+/** Art not offered as a piece of its own: the town well's look (the "well" piece draws water). */
+const NOT_A_PIECE = /^water_well_/;
+
+function families(): Array<{ name: string; variants: Variant[] }> {
+  return [
+    { name: 'crop plot', variants: Object.entries(CROPS).flatMap(([k, crop]) => [
+      { sprite: `${k}_ready`, label: crop }, { sprite: `${k}_harvested`, label: `${crop}, picked` }]) },
+    { name: 'berry bush', variants: Object.entries(BERRIES).map(([sprite, label]) => ({ sprite, label })) },
+    ...Object.entries(PAIRS).map(([k, [name, ready, picked]]) => ({
+      name, variants: [{ sprite: `${k}_ready`, label: ready }, { sprite: `${k}_harvested`, label: picked }],
+    })),
+  ];
+}
+
+/** The custom shop pieces (a stall, a shop, a counter): placed selling the first theme, then customized. */
+function shopPieces(content: Content): PaletteItem[] {
+  const theme = Object.keys(content.themes)[0];
+  return (Object.keys(content.pieces) as ShopKind[]).map((kind) => {
+    const piece = content.pieces[kind];
+    return { name: piece.name, prop: { sprite: piece.looks[0], x: 0, y: 0, ...piece.prop, behavior: { type: 'custom_shop', id: '', themes: [theme] } } };
+  });
+}
+
+/** Which family a piece of art belongs to (its variants), for every piece with more than one look. */
+export function variantsOf(palette: Category[]): Map<string, Variant[]> {
+  const out = new Map<string, Variant[]>();
+  for (const c of palette) for (const it of c.items) for (const v of it.variants ?? []) out.set(v.sprite, it.variants!);
   return out;
 }
 
 export function buildPalette(assets: Assets, content: Content): Category[] {
   const bySheet = new Map(assets.sheets.map((s) => [s.name, s]));
-  const shops = shopPlacement(content);
-  const place = (name: string): Partial<PlacedProp> => shops.get(name) ?? placement(name);
+  // a family's art is offered once, as the family; a shop piece's looks only as that piece (a house stays a house)
+  const fams = families();
+  const famOf = new Map(fams.flatMap((f) => f.variants.map((v) => [v.sprite, f] as const)));
+  const shopLooks = new Set(Object.values(content.pieces).flatMap((p) => p.looks).filter((l) => !/^house_|^bar_counter$/.test(l)));
+  const seen = new Set<string>();
+  const place = placement;
   const out: Category[] = [];
   const decor: PaletteItem[] = []; // filled as the groups are read; shown right after Furniture
   for (const g of GROUPS) {
@@ -93,8 +133,12 @@ export function buildPalette(assets: Assets, content: Content): Category[] {
       }
       for (const f of s.frames) {
         if (inAnim.has(f) && !(g.living && f.endsWith('_idle'))) continue;
-        if (RETIRED.test(f)) continue;
-        items.push({ name: f, prop: { ...g.template, ...place(f), sprite: f, x: 0, y: 0 } });
+        if (RETIRED.test(f) || NOT_A_PIECE.test(f) || shopLooks.has(f)) continue;
+        const fam = famOf.get(f);
+        if (fam && seen.has(fam.name)) continue;
+        if (fam) seen.add(fam.name);
+        const sprite = fam ? fam.variants[0].sprite : f;
+        items.push({ name: fam?.name ?? f, prop: { ...g.template, ...place(sprite), sprite, x: 0, y: 0 }, variants: fam?.variants });
       }
     }
     // floor and wall pieces (rugs, stairs, pictures, windows, shelves) go in a tab of their own;
@@ -105,14 +149,12 @@ export function buildPalette(assets: Assets, content: Content): Category[] {
     if (standing.length) out.push({ name: g.name, items: standing });
     if (g.name === 'Furniture') out.push({ name: 'Decor', items: decor });
   }
-  // pieces that do something, made from art kept in other sheets: the town well (draws water); a
-  // custom stall and shop (themed in the editor: "Shop theme"; given their own id when placed)
-  const theme = Object.keys(content.themes)[0];
+  // pieces that do something, made from art kept in other sheets: the town well (draws water); the
+  // custom shop pieces (what they sell and how they look: Customize, when placed; given their own id)
+  const [stall, shop, counter] = shopPieces(content);
   out.find((c) => c.name === 'Town')?.items.push(
-    { name: 'well', prop: { sprite: 'water_well_ready', x: 0, y: 0, collider: 'well', behavior: { type: 'draw_water' } } },
-    { name: 'custom stall', prop: { sprite: 'market_stall', x: 0, y: 0, collider: 'market_stall', behavior: { type: 'custom_shop', id: '', theme } } },
-    { name: 'custom shop', prop: { sprite: 'general_store', x: 0, y: 0, ...BUILDING, behavior: { type: 'custom_shop', id: '', theme } } },
-  );
+    { name: 'well', prop: { sprite: 'water_well_ready', x: 0, y: 0, collider: 'well', behavior: { type: 'draw_water' } } }, stall, shop);
+  out.find((c) => c.name === 'Furniture')?.items.push(counter);
   // people to talk to: each character and guest, standing (their line is set in the map file)
   const people = ['characters', 'guests'].flatMap((n) => bySheet.get(n)?.frames.filter((f) => f.endsWith('_down_idle')) ?? []);
   out.push({
@@ -123,17 +165,10 @@ export function buildPalette(assets: Assets, content: Content): Category[] {
       return { name: who, prop: { sprite: f, x: 0, y: 0, collider: 'npc', behavior: { type: 'talk', who: name, line: 'Hello there!' } } };
     }),
   });
-  // harvestable forage and the shops come from gamedata, with their behaviors attached
+  // harvestable forage comes from gamedata, with its behavior attached
   out.push({
     name: 'Forage',
     items: Object.keys(content.forageNodes).map((n) => ({ name: n, prop: { x: 0, y: 0, collider: 'forage', behavior: { type: 'forage', node: n } } })),
-  });
-  out.push({
-    name: 'Counters',
-    items: Object.keys(content.shops).map((id) => ({
-      name: `${id} counter`,
-      prop: { sprite: 'bar_counter', x: 0, y: 0, behavior: { type: 'shop', shop: id } },
-    })),
   });
   return out;
 }

@@ -56,12 +56,35 @@ THEMES = {
     'tableware': ('Crockery Stall', 'Potter', ['wood_plate', 'clay_plate', 'pewter_plate', 'wood_bowl', 'clay_bowl', 'pewter_bowl',
                                               'wood_mug', 'clay_mug', 'pewter_mug', 'wood_cutlery', 'iron_cutlery', 'pewter_cutlery']),
 }
-# how a custom one can look: a stall's awning colour, or a shop's building (art names)
-LOOKS = {
-    'stall': ['market_stall', 'market_stall_blue', 'market_stall_green', 'market_stall_yellow', 'market_stall_purple',
-              'market_stall_orange', 'market_stall_teal', 'market_stall_pink'],
-    'shop': ['general_store', 'bakery', 'butcher', 'dairy', 'fishmonger', 'spice_shop', 'house_red', 'house_blue', 'house_green'],
+# The custom shop pieces placed in maps: a market stall, a shop (a building) and a shop counter (indoors).
+# Each sells one theme or several (several make a general store), chosen when it's placed. Its looks are
+# the art it can take (a stall's awning colour, a shop's building); prop: how it's placed (its collider,
+# and for a building, where you stand to shop: in front of its door). custom_shop_prop() makes one for a
+# map file, the same as the editor does.
+PIECES = {
+    'stall': {'name': 'market stall', 'looks': ['market_stall', 'market_stall_blue', 'market_stall_green', 'market_stall_yellow',
+                                                'market_stall_purple', 'market_stall_orange', 'market_stall_teal', 'market_stall_pink'],
+              'prop': {'collider': 'market_stall'}},
+    'shop': {'name': 'shop', 'looks': ['general_store', 'bakery', 'butcher', 'dairy', 'fishmonger', 'spice_shop',
+                                       'house_red', 'house_blue', 'house_green'],
+             'prop': {'collider': 'house', 'sortOffset': 60, 'use': {'x': 16, 'y': 54, 'w': 32, 'h': 22}}},
+    'counter': {'name': 'shop counter', 'looks': ['bar_counter'], 'prop': {}},
 }
+
+
+def custom_shop_prop(shop_id, themes, kind, x, y, look=None):
+    """A custom shop piece for a map's props: kind 'stall', 'shop' or 'counter', selling the themes listed
+    (one theme, or several for a general store). Its id must be unique across every map (its own stock)."""
+    piece = PIECES[kind]
+    if not themes or any(t not in THEMES for t in themes):
+        raise ValueError(f'custom shop {shop_id}: unknown or no themes {themes}')
+    look = look or piece['looks'][0]
+    if look not in piece['looks']:
+        raise ValueError(f'custom shop {shop_id}: {look} is not a {kind} look')
+    return {'sprite': look, 'x': x, 'y': y, **piece['prop'],
+            'behavior': {'type': 'custom_shop', 'id': shop_id, 'themes': sorted(themes)}}
+
+
 # goods out at a time, by theme (the rest: THEME_SHELF)
 THEME_SHELVES = {'furniture': 6, 'home_goods': 6, 'decor': 6, 'tableware': 6}
 THEME_SHELF = 4          # goods out at a time

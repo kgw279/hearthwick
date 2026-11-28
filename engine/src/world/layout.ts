@@ -39,7 +39,7 @@ export type Behavior =
   /** The inn's hearth: guests wait by it, and the player can sit by it a while (pass the time). */
   | { type: 'hearth' }
   /** A shop or market stall of the map's own (custom): its own id (its stock), and what it sells (a theme). */
-  | { type: 'custom_shop'; id: string; theme: string }
+  | { type: 'custom_shop'; id: string; themes: string[] }
   /** A plaque by a guest room's door: the room's map, and the name the player gave it. */
   | { type: 'plaque'; room: string; name?: string };
 
@@ -99,6 +99,7 @@ export const GROUND_CHARS: Record<LayoutGround['type'], GroundBrush[]> = {
     { ch: 'c', name: 'Cobblestone', sample: 'cobble_v0', fine: true },
     { ch: 's', name: 'Square pavers', sample: 'pavers_v0', fine: true },
     { ch: 'w', name: 'Water', sample: 'water', fine: true },
+    { ch: 'b', name: 'Bridge deck', sample: 'bridge_deck', fine: true },
     { ch: 'r', name: 'Rock wall', sample: 'cliff_face', fine: true },
     { ch: 'k', name: 'Earth bank', sample: 'cliff_earth', fine: true },
     { ch: 'e', name: 'Earth wall', sample: 'cliff_wall', fine: true },
@@ -116,16 +117,16 @@ export const GROUND_CHARS: Record<LayoutGround['type'], GroundBrush[]> = {
 };
 
 /** Characters allowed in each grid. */
-const TILE_CHARS = new Set(['.', 'd', 'f', 'c', 's', 'w', 'r', 'k', 'e', '-']);
+const TILE_CHARS = new Set(['.', 'd', 'f', 'c', 's', 'w', 'b', 'r', 'k', 'e', '-']);
 const STRUCTURE_CHARS = new Set(['.', 'f', 'W', 'I', 'S', 'J']);
 const FLOOR_CHARS = new Set(['w', 's']);
 
 const FACINGS = new Set(['down', 'up', 'left', 'right']);
-/** Each behavior's fields: s = non-empty string, n = whole number above 0; ? = may be left out. */
-const BEHAVIOR_FIELDS: Record<Behavior['type'], Record<string, 's' | 's?' | 'n' | 'contents?'>> = {
+/** Each behavior's fields: s = non-empty string, n = whole number above 0, ss = non-empty list of strings; ? = may be left out. */
+const BEHAVIOR_FIELDS: Record<Behavior['type'], Record<string, 's' | 's?' | 'n' | 'ss' | 'contents?'>> = {
   talk: { who: 's', line: 's' }, read: { text: 's' }, enter: { to: 's', spawn: 's' }, shop: { shop: 's' }, market: { shop: 's' },
   pet: {}, draw_water: {}, forage: { node: 's' }, fish: { item: 's' }, stairs: { to: 's' }, door: { to: 's' },
-  storage: { id: 's', slots: 'n', contents: 'contents?' }, wash: {}, hearth: {}, custom_shop: { id: 's', theme: 's' }, plaque: { room: 's', name: 's?' },
+  storage: { id: 's', slots: 'n', contents: 'contents?' }, wash: {}, hearth: {}, custom_shop: { id: 's', themes: 'ss' }, plaque: { room: 's', name: 's?' },
 };
 const PROP_KEYS = new Set(['sprite', 'x', 'y', 'layer', 'rot', 'collider', 'depth', 'fps', 'sortOffset', 'use', 'behavior']);
 
@@ -211,7 +212,10 @@ export function checkLayout(l: Layout, file = l?.id ?? '?'): Layout {
       for (const [f, kind] of Object.entries(fields)) {
         const at = `${p}.behavior.${f}`;
         if (kind === 's' || (kind === 's?' && b[f] !== undefined)) str(b[f], at);
-        else if (kind === 'n' && !(Number.isInteger(b[f]) && (b[f] as number) > 0)) fail(at, 'must be a whole number above 0');
+        else if (kind === 'ss') {
+          if (!Array.isArray(b[f]) || !(b[f] as unknown[]).length) fail(at, 'must be a non-empty list of strings');
+          (b[f] as unknown[]).forEach((v, j) => str(v, `${at}[${j}]`));
+        } else if (kind === 'n' && !(Number.isInteger(b[f]) && (b[f] as number) > 0)) fail(at, 'must be a whole number above 0');
         else if (kind === 'contents?' && b[f] !== undefined) {
           if (!Array.isArray(b[f])) fail(at, 'must be a list of {item, count}');
           (b[f] as Array<{ item: unknown; count: unknown }>).forEach((c, j) => {

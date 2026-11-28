@@ -239,71 +239,64 @@ FOLIAGE = [('round_bush', round_bush), ('flower_bush', flower_bush), ('shrub', s
            ('mossy_boulder', lambda: rock(True, True))]
 
 
-# ------------------------------------------------------------------ bridges (32 x 32 pieces)
+# ------------------------------------------------------------------ berry bushes (looks of the wild berry bush)
 
-def _planks_ew(s, x0, x1):
-    """A deck of planks laid across an east-west bridge (each plank runs north-south)."""
-    s.rect(x0, 10, x1, 25, 't')
-    for x in range(x0, x1 + 1):
-        if (x - x0) % 4 == 3: s.rect(x, 10, x, 25, 'B')
-        elif (x * 7) % 11 == 0: s.set(x, 14 + x % 8, 'H')
-    s.rect(x0, 25, x1, 26, 'b')                                              # the deck's edge below
+def _berries(berry, dark, light):
+    """The wild berry bush hung with another kind of berry (its look only)."""
+    from sprites5 import berry_bush
+    return lambda: berry_bush(True).remap({'v': berry, 'n': dark, 'm': light})
 
 
-def _rail_ew(s, x0, x1, y):
-    s.rect(x0, y, x1, y + 1, 'B'); s.rect(x0, y, x1, y, 't')
-    for x in range(x0 + 3, x1, 8): s.rect(x, y + 2, x + 1, y + 4, 'b')       # balusters
+BERRY_BUSHES = [('blueberry_bush', _berries('U', 'n', 'c')), ('raspberry_bush', _berries('R', 'b', 'P')),
+                ('blackberry_bush', _berries('n', 'O', 'v')), ('gooseberry_bush', _berries('L', 'T', 'y'))]
+FOLIAGE += BERRY_BUSHES
 
 
-def _post(s, x, y0, y1):
-    s.rect(x, y0, x + 2, y1, 'b'); s.rect(x, y0, x + 1, y1, 'B'); s.rect(x, y0, x + 2, y0, 't')
+# ------------------------------------------------------------------ bridges
+# A wooden bridge's deck is ground, painted across the water as long as it needs to be (the engine lays
+# its planks across the way it runs and puts rails along its sides over water: see tilemap.ts). Its ends
+# are quarter-tile pieces set where it meets the bank: a threshold beam between two posts.
 
-
-def bridge_ew(part):
-    """An east-west bridge piece: 'left' end, 'mid', or 'right' end. Rails along both sides; posts at the ends."""
+def bridge_deck():
+    """The deck's planks (32 x 32, tiling): boards running east-west, laid down a north-south bridge
+    (an east-west bridge shows it turned)."""
     s = Sprite()
-    _planks_ew(s, 0, 31)
-    _rail_ew(s, 0, 31, 5)                                                    # north rail (behind)
-    _rail_ew(s, 0, 31, 24)                                                   # south rail (in front)
-    if part == 'left':
-        _post(s, 1, 2, 9); _post(s, 1, 21, 29)
-    if part == 'right':
-        _post(s, 28, 2, 9); _post(s, 28, 21, 29)
+    s.rect(0, 0, 31, 31, 't')
+    for y in range(32):
+        if y % 4 == 3: s.rect(0, y, 31, y, 'B')                              # the gaps between boards
+        elif y % 4 == 0:
+            for x in range(32):
+                if (x * 5 + y) % 13 < 9: s.set(x, y, 'k')                    # each board's lit edge
+        if y % 4 == 3:
+            off = (y // 4) * 11 % 32                                         # board ends, staggered
+            s.set(off, y - 1, 'B'); s.set(off, y - 2, 'B')
+        if (y * 7) % 11 == 0: s.set((y * 13) % 29 + 1, y, 'H')              # knots
     return s
 
 
-def _planks_ns(s, y0, y1):
-    """A deck of planks laid across a north-south bridge (each plank runs east-west)."""
-    s.rect(9, y0, 22, y1, 't')
-    for y in range(y0, y1 + 1):
-        if (y - y0) % 4 == 3: s.rect(9, y, 22, y, 'B')
-        elif (y * 7) % 11 == 0: s.set(11 + y % 9, y, 'H')
-    s.rect(22, y0, 23, y1, 'b')                                              # the deck's shaded side
+def _end_post(s, x, y, w, h):
+    s.rect(x, y, x + w - 1, y + h - 1, 'b'); s.rect(x, y, x + w - 2, y + h - 1, 'B'); s.rect(x, y, x + w - 1, y, 't')
 
 
-def _rail_ns(s, x, y0, y1):
-    s.rect(x, y0, x + 1, y1, 'B'); s.rect(x, y0, x, y1, 't')
-    for y in range(y0 + 3, y1, 8): s.rect(x - (2 if x < 16 else -2), y, x - (1 if x < 16 else -3), y + 1, 'b')
-
-
-def bridge_ns(part):
-    """A north-south bridge piece: 'top' end, 'mid', or 'bottom' end. Rails along both sides; posts at the ends."""
-    s = Sprite()
-    _planks_ns(s, 0, 31)
-    _rail_ns(s, 6, 0, 31)
-    _rail_ns(s, 24, 0, 31)
-    if part == 'top':
-        _post(s, 5, 0, 6); _post(s, 23, 0, 6)
-    if part == 'bottom':
-        _post(s, 5, 24, 31); _post(s, 23, 24, 31)
+def bridge_ns_end(top):
+    """A north-south bridge's end (32 x 8): a beam across the deck between two posts."""
+    s = Sprite(32, 8)
+    by = 2 if top else 3
+    s.rect(3, by, 28, by + 2, 'B'); s.rect(3, by, 28, by, 't'); s.rect(3, by + 3, 28, by + 3, 'b')
+    _end_post(s, 0, 0, 4, 8); _end_post(s, 28, 0, 4, 8)
+    s.outline()
     return s
 
 
-BRIDGES = [('bridge_ew_left', lambda: bridge_ew('left')), ('bridge_ew_mid', lambda: bridge_ew('mid')),
-           ('bridge_ew_right', lambda: bridge_ew('right')), ('bridge_ns_top', lambda: bridge_ns('top')),
-           ('bridge_ns_mid', lambda: bridge_ns('mid')), ('bridge_ns_bottom', lambda: bridge_ns('bottom'))]
-# where you can walk on each piece (x, y, w, h within its 32px cell): over water there, the bridge carries you
-BRIDGE_DECKS = {
-    'bridge_ew_left': [0, 11, 32, 13], 'bridge_ew_mid': [0, 11, 32, 13], 'bridge_ew_right': [0, 11, 32, 13],
-    'bridge_ns_top': [8, 0, 16, 32], 'bridge_ns_mid': [8, 0, 16, 32], 'bridge_ns_bottom': [8, 0, 16, 32],
-}
+def bridge_ew_end(left):
+    """An east-west bridge's end (8 x 32): a beam across the deck between two posts."""
+    s = Sprite(8, 32)
+    bx = 2 if left else 3
+    s.rect(bx, 3, bx + 2, 28, 'B'); s.rect(bx, 3, bx, 28, 't'); s.rect(bx + 3, 3, bx + 3, 28, 'b')
+    _end_post(s, 1, 0, 6, 5); _end_post(s, 1, 26, 6, 6)
+    s.outline()
+    return s
+
+
+BRIDGE_ENDS_NS = [('bridge_ns_top', lambda: bridge_ns_end(True)), ('bridge_ns_bottom', lambda: bridge_ns_end(False))]
+BRIDGE_ENDS_EW = [('bridge_ew_left', lambda: bridge_ew_end(True)), ('bridge_ew_right', lambda: bridge_ew_end(False))]

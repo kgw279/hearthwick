@@ -18,7 +18,7 @@ from art_service import SERVICE  # noqa: E402
 from art_tags import ICONS as TAG_ICONS  # noqa: E402
 from art_cliffs import CLIFFS  # noqa: E402
 from art_houses import HOUSES  # noqa: E402
-from art_foliage import TREES, FOLIAGE, BRIDGES  # noqa: E402
+from art_foliage import TREES, FOLIAGE, BRIDGE_ENDS_NS, BRIDGE_ENDS_EW, bridge_deck  # noqa: E402
 from sprites import TILES, PROPS, grass  # noqa: E402
 from sprites2 import AUTOTILES, BUILDINGS, STATIONS, VARIANTS, grass_v, dirt_v, water_v, corner_mask  # noqa: E402
 from sprites3 import CHARACTERS, CHAR_LOOKS, CHAR_VIEWS, INTERIOR  # noqa: E402
@@ -55,7 +55,7 @@ def food_entries(data):
 def build_groups(data):
     """name -> (list of (key, Sprite), cell_w, cell_h, cols, preview background)"""
     return {
-        'tiles': ([(n, f()) for n, f in TILES] + [(n, f()) for n, f in TILE_VARIANTS] + GROUND_TILES + [(n, f()) for n, f in CLIFFS], 32, 32, 8, None),
+        'tiles': ([(n, f()) for n, f in TILES] + [(n, f()) for n, f in TILE_VARIANTS] + GROUND_TILES + [(n, f()) for n, f in CLIFFS] + [('bridge_deck', bridge_deck())], 32, 32, 8, None),
         'terrain_grass_dirt': ([(f'grass_dirt_{i:02d}_v{v}', AUTOTILES['grass_dirt'][v][i]) for v in range(VARIANTS) for i in range(16)], 32, 32, 16, None),
         'terrain_grass_water': ([(f'grass_water_{i:02d}_v{v}', AUTOTILES['grass_water'][v][i]) for v in range(VARIANTS) for i in range(16)], 32, 32, 16, None),
         'terrain_path': ([(f'path_{i:02d}_v{v}', PATHS[v][i]) for v in range(PATH_VARIANTS) for i in range(16)]
@@ -66,7 +66,8 @@ def build_groups(data):
         'forage': ([(f'{n}_{st}', f(st == 'ready')) for n, f, _ in FORAGE for st in ('ready', 'harvested')], 32, 32, 8, 'grass'),
         'trees': ([(n, f()) for n, f in TREES], 48, 64, 8, 'grass'),
         'foliage': ([(n, f()) for n, f in FOLIAGE], 32, 32, 8, 'grass'),
-        'bridges': ([(n, f()) for n, f in BRIDGES], 32, 32, 8, 'grass'),
+        'bridges_ns': ([(n, f()) for n, f in BRIDGE_ENDS_NS], 32, 8, 8, 'grass'),
+        'bridges_ew': ([(n, f()) for n, f in BRIDGE_ENDS_EW], 8, 32, 8, 'grass'),
         'walls': ([(n, f()) for n, f in WALL_KIT], 32, 32, 10, 'floor'),
         'interior_walls': ([(n, f()) for n, f in WALL_KIT2 + IWALLS], 32, 32, 18, 'void'),
         'floor_transitions': ([(n, f()) for n, f in FLOOR_TRANSITIONS], 32, 32, 16, None),
@@ -161,7 +162,7 @@ def write_terrain(out):
     def enc(m):
         return [format(sum(1 << (31 - x) for x in range(32) if row[x]), '08x') for row in m]
     data = {
-        'note': 'Ground compositing data for the engine. Layers bottom to top: grass, dirt (road + paths), farmland, cobble, pavers, water, rock wall, earth bank, earth wall. '
+        'note': 'Ground compositing data for the engine. Layers bottom to top: grass, dirt (road + paths), farmland, cobble, pavers, water, bridge deck, rock wall, earth bank, earth wall. '
                 'corner[v][index]: natural corner-autotile shapes (index TL*1+TR*2+BL*4+BR*8). corner_paved[index]: '
                 'the clean-edged shapes laid paving uses. path[v][conn]: narrow-path shapes (conn N*1+E*2+S*4+W*8). '
                 'bases: plain textures per variant. edge colours: dirt lip under grass, grass fringe beside dirt and paving, '
@@ -171,7 +172,7 @@ def write_terrain(out):
                   'cobble': [f'cobble_v{v}' for v in range(PAVE_VARIANTS)],
                   'pavers': [f'pavers_v{v}' for v in range(PAVE_VARIANTS)],
                   'water': [f'grass_water_15_v{v}' for v in range(VARIANTS)],
-                  'cliff_face': 'cliff_face', 'cliff_earth': 'cliff_earth', 'cliff_wall': 'cliff_wall'},
+                  'cliff_face': 'cliff_face', 'cliff_earth': 'cliff_earth', 'cliff_wall': 'cliff_wall', 'bridge_deck': 'bridge_deck'},
         'edges': {'dirt_lip': PAL['B'], 'grass_fringe': PAL['g'], 'bank': PAL['b'], 'bank_low': PAL['B'],
                   'foam': PAL['p'], 'shallows': PAL['c'], 'cobble_kerb': PAL['d'], 'pavers_kerb': PAL['B'],
                   'flagstone_edge': PAL['e'],
@@ -179,7 +180,9 @@ def write_terrain(out):
                   'rock_outline': PAL['O'], 'rock_ledge': PAL['e'], 'rock_shadow': PAL['g'],
                   # earth wall: its outline, the lit side, the grass lip hanging over its top, dirt lip, under the lip
                   'wall_outline': PAL['O'], 'wall_light': PAL['t'], 'wall_grass_lip': PAL['g'], 'wall_dirt_lip': PAL['b'],
-                  'wall_under_lip': PAL['b']},
+                  'wall_under_lip': PAL['b'],
+                  # a wooden bridge's deck: its rails over water (outline, dark side, rail, its lit top), its edge seen from the south
+                  'deck_outline': PAL['O'], 'deck_rail_dark': PAL['b'], 'deck_rail': PAL['B'], 'deck_rail_light': PAL['t'], 'deck_edge': PAL['b']},
         'floors': {'wood': 'floor_wood_flagstone_00', 'stone': 'floor_wood_flagstone_15'},
         'corner': [[enc(corner_mask(i, v)) for i in range(16)] for v in range(VARIANTS)],
         'corner_paved': [enc(corner_mask(i, 0, amp=0.0)) for i in range(16)],
