@@ -261,7 +261,7 @@ def mock_town(groups):
     sc.alpha_composite(B['hearthwick_inn'], (2 * 32 + 16, 0))
     sc.alpha_composite(B['bakery'], (8 * 32 - 24, 0))
     for k, x, y in [('tree', 0, 0), ('tree', 5, 0), ('tree', 15, 0), ('bush', 0, 3), ('lamppost', 4, 5), ('lamppost', 10, 5),
-                    ('house_red', 11, 3), ('house_blue', 14, 3), ('signpost', 7, 4), ('well', 5, 3), ('tree', 12, 1),
+                    ('house_red', 11, 3), ('house_blue', 14, 3), ('signpost', 7, 4), ('tree', 12, 1),
                     ('fence', 0, 9), ('fence', 1, 9), ('barrel', 9, 3)]:
         big = k.startswith('house')                                  # houses are building-sized
         sc.alpha_composite((B if big else P)[k], (x * 32 - (16 if big else 0), y * 32 - (32 if big else 0)))
@@ -269,7 +269,7 @@ def mock_town(groups):
                     ('mushroom_patch_ready', 0, 11), ('herb_patch_ready', 3, 11), ('carrot_patch_ready', 7, 11),
                     ('potato_patch_harvested', 8, 11), ('apple_tree_ready', 4, 9), ('beehive_ready', 5, 11),
                     ('bird_nest_ready', 9, 11), ('fishing_spot_ready', 13, 10), ('tomato_vine_ready', 2, 11),
-                    ('onion_patch_ready', 11, 9)]:
+                    ('onion_patch_ready', 11, 9), ('water_well_ready', 5, 3)]:
         sc.alpha_composite(Fg[k], (x * 32, y * 32))
     for k, x, y in [('kid_down_walk1', 3, 4), ('baker_down_idle', 8, 7), ('elder_left_idle', 12, 7),
                     ('minotaur_right_walk1', 1, 7), ('frog_down_idle', 9, 9), ('elf_down_idle', 14, 7)]:

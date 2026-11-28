@@ -375,25 +375,6 @@ def lamppost():
     return _with_shadow(s, 16, 28, 5, 1.2)
 
 
-def well():
-    s = Sprite()
-    s.rect(6, 4, 7, 19, 'B'); s.rect(24, 4, 25, 19, 'B'); s.rect(7, 4, 7, 19, 'b'); s.rect(25, 4, 25, 19, 'b')
-    for i in range(6):                                  # little roof
-        s.rect(4 + i, 5 - i if 5 - i >= 0 else 0, 27 - i, 5 - i if 5 - i >= 0 else 0, 'R')
-    s.rect(4, 5, 27, 6, 'R'); s.rect(4, 6, 27, 6, 'b'); s.rect(9, 1, 22, 1, 'P')
-    s.rect(9, 8, 22, 8, 'b'); s.rect(15, 9, 15, 15, 'S'); s.rect(14, 15, 16, 17, 'B')  # crank + bucket
-    s.ellipse(16, 19, 11, 4.2, 's')                     # stone rim
-    s.ellipse(16, 19, 8, 2.4, 'u'); s.rect(12, 19, 14, 19, 'c')
-    s.rect(5, 20, 27, 27, 'S')
-    for row, y in enumerate(range(20, 28, 3)):
-        s.rect(5, y + 2, 27, y + 2, 'e')
-        for x in range(5 + (row % 2) * 3, 28, 6):
-            s.set(x, y, 'e'); s.set(x, y + 1, 'e')
-        s.rect(5, y, 27, y, 's') if y == 20 else None
-    s.outline()
-    return _with_shadow(s, 16, 28, 12, 1.5)
-
-
 def signpost():
     s = Sprite()
     s.rect(15, 14, 17, 27, 'B'); s.rect(17, 14, 17, 27, 'b')
@@ -677,7 +658,7 @@ TILES = [
 PROPS = [
     ('house_red', lambda: house('red')), ('house_blue', lambda: house('blue')), ('house_green', lambda: house('green')),
     ('tree', tree), ('bush', bush), ('barrel', barrel), ('crate', crate), ('fence', fence), ('fence_end_l', fence_end_l), ('fence_end_r', fence_end_r), ('fence_v', fence_v),
-    ('lamppost', lamppost), ('well', well), ('signpost', signpost), ('market_stall', market_stall),
+    ('lamppost', lamppost), ('signpost', signpost), ('market_stall', market_stall),
 ]
 
 
