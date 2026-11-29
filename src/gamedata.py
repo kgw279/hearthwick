@@ -372,7 +372,9 @@ def build():
         'forage_spots': spots,
         'forage_nodes': nodes,
         'shops': shops,
-        'folk': {f: {'name': n, 'likes': l, 'hates': h, 'odd': o, 'cravings': CRAVINGS[f]} for f, (n, l, h, o) in D.FOLK.items()},
+        # each folk's tastes, in food tags (a guest of the folk likes some of them, and can't abide its hate)
+        'folk': {f: {'name': n, 'likes': [TAG_TRAITS.get(t, t) for t in l], 'hates': TAG_TRAITS.get(h, h) if h else None, 'odd': o,
+                     'cravings': CRAVINGS[f]} for f, (n, l, h, o) in D.FOLK.items()},
         'economy': {k: v for k, v in content_economy.ECONOMY.items() if not k.startswith('market_')},
         # guests at the bar order drinks, simple dishes (this few components at most) and raw snacks, served
         # straight over the counter; at the tables they order anything
@@ -423,7 +425,16 @@ SNACKS = BAR_SNACKS + ['baked_apple', 'crushed_berries', 'grilled_apple', 'slice
                        'berry_compote', 'applesauce', 'honey_flapjacks', 'dough_balls']
 # how a guest might describe what they'd like: a cooking method (anywhere in what went into it) or a tag
 METHOD_TRAITS = {'bake': 'baked', 'fry': 'fried', 'grill': 'grilled', 'boil': 'boiled', 'ferment': 'brewed'}
-TAG_TRAITS = {'meat': 'meaty', 'fish': 'fishy', 'sweet': 'sweet', 'savory': 'savory', 'fresh': 'fresh', 'hearty': 'hearty', 'warm': 'warm'}
+TAG_TRAITS = {'meat': 'meaty', 'fish': 'fishy', 'sweet': 'sweet', 'savory': 'savory', 'fresh': 'fresh', 'hearty': 'hearty', 'warm': 'warm',
+              'odd': 'odd'}
+# what each raw ingredient is, as a tag every food made from it carries too (a guest may want something
+# nutty, or can't abide anything spicy): with how it was cooked and how it tastes, a food's full tags
+GROUPS = {
+    'apple': 'fruity', 'berries': 'fruity',
+    'carrot': 'veggie', 'potato': 'veggie', 'onion': 'veggie', 'cress': 'veggie', 'tomato': 'veggie',
+    'wheat': 'grainy', 'oats': 'grainy', 'milk': 'creamy', 'cheese': 'creamy', 'egg': 'eggy', 'herbs': 'herby',
+    'acorns': 'nutty', 'mushroom': 'earthy', 'ember_pepper': 'spicy', 'peppercorns': 'spicy', 'salt': 'salty',
+}
 
 
 def course_of(d):
@@ -436,11 +447,13 @@ def course_of(d):
 
 
 def traits_of(things, tags, items):
-    """What a guest could ask for it by: how it was cooked (anywhere in what went into it), and its tags."""
+    """A food's full tags, what a guest could ask for it by: how it was cooked and what it's made of (anywhere
+    in what went into it: GROUPS), and how it tastes (its tags)."""
     methods = set()
     for t in things:
         for i in ancestors(t, items) | {t}:
             if items[i].get('method') in METHOD_TRAITS: methods.add(METHOD_TRAITS[items[i]['method']])
+            if i in GROUPS: methods.add(GROUPS[i])
     return sorted(methods | {TAG_TRAITS[t] for t in tags if t in TAG_TRAITS})
 
 STORES = {

@@ -219,10 +219,16 @@ export class Kitchen {
     return sets.find(([id]) => this.have(id) > 0)?.[0] ?? null;
   }
 
-  /** The dish (or bar snack, plated as it is) these exact things make, if any. */
+  /**
+   * What these exact things plate as: a snack served as it is, a known dish, or (any other foods
+   * together) a plate of the player's own making. Nothing, if any of them isn't food.
+   */
   plated(things: string[]): string | undefined {
+    if (!things.length) return undefined;
     if (things.length === 1 && this.content.snacks.includes(things[0])) return things[0];
-    return this.content.dishFor(things);
+    const known = this.content.dishFor(things);
+    if (known) return known;
+    return things.every((t) => this.content.isFood(t)) ? this.content.mix(things) : undefined;
   }
 
   /** What goes into a dish (a snack is just itself). */

@@ -26,7 +26,7 @@ from sprites3 import CHARACTERS, CHAR_LOOKS, CHAR_VIEWS, INTERIOR  # noqa: E402
 from sprites4 import FOLK, FOLK_NAMES, SHOPS  # noqa: E402
 import gamedata  # noqa: E402
 from items_art import sprite_for  # noqa: E402
-from art_plates import plated  # noqa: E402
+from art_plates import mixed, plated  # noqa: E402
 from sprites5 import PATHS, PATH_VARIANTS, CONNECTORS, connector, path_mask, WALL_KIT, FORAGE  # noqa: E402
 from ui_build import build_ui, mock_hud, mock_menus, mock_prompts, mock_ui_kit  # noqa: E402
 from sprites7 import TABLEWARE  # noqa: E402
@@ -50,7 +50,9 @@ def food_entries(data):
     order = ([i for i, it in data['items'].items() if it['kind'] == 'raw'] +
              [i for i, it in data['items'].items() if it['kind'] == 'prepared'] + list(data['dishes']))
     plates = {d: v for d, v in data['dishes'].items() if v.get('pack') == 'plates'}   # drawn from what's on them
-    return [(i, plated(plates[i]['components'], plates[i]['kind'] == 'drink') if i in plates else sprite_for(i)) for i in order]
+    # and the picture for anything plated that isn't a known dish (the player's own plate, or mug)
+    return ([(i, plated(plates[i]['components'], plates[i]['kind'] == 'drink') if i in plates else sprite_for(i)) for i in order]
+            + [('mixed_plate', mixed(False)), ('mixed_mug', mixed(True))])
 
 
 def build_groups(data):

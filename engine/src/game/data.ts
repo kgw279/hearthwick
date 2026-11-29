@@ -78,6 +78,18 @@ export interface ShopTheme { stall: string; shop: string; pool: StockEntry[]; sh
 export type ShopKind = 'stall' | 'shop' | 'counter';
 /** One: its name, the art it can take, and how it's placed (its collider; a building's door area). */
 export interface ShopPiece { name: string; looks: string[]; prop: Partial<PlacedProp> }
+/** Plates of the player's own making: "mix:" and what's on them (see Content.mix). */
+const MIX = 'mix:';
+
+/** A mix's name, from what's on it (the main part first): "Trout with honey", "Ale mixed with milk", "Trout with cress & honey". */
+function mixName(names: string[], drink: boolean): string {
+  if (names.length === 1) return names[0];
+  const [first, ...rest] = names;
+  const others = rest.map((n) => n.toLowerCase());
+  const list = others.length === 1 ? others[0] : `${others.slice(0, -1).join(', ')} & ${others.at(-1)}`;
+  return `${first} ${drink ? 'mixed with' : 'with'} ${list}`;
+}
+
 /**
  * How much a custom shop has out. A stall has a handful of its theme's goods at a time (the theme's
  * shelf; a general stall up to STALL_SHELF); a shop (a building or a counter) has far more: as many of
@@ -171,6 +183,53 @@ export class Content {
     return this.recipes.get(station)?.find((r) => [...r.inputs].sort().join('+') === key);
   }
 
+  /** Whether something served is a plate of the player's own making (see mix). */
+  isMix(id: string): boolean {
+    return id.startsWith(MIX);
+  }
+
+  /**
+   * A plate (or mug) of the player's own making: any foods together that aren't a known dish. It's a dish
+   * like any other once made (made up on the spot, the first time): named for what's on it, with the tags
+   * of everything on it, one picture for all of them (mixed_plate; mixed_mug for drinks alone), its
+   * course by its tags (as gamedata decides a known dish's), worth what went into it. Returns its id.
+   */
+  mix(components: string[]): string {
+    const parts = [...components].sort();
+    const id = `${MIX}${parts.join('+')}`;
+    if (this.dishes[id]) return id;
+    const its = parts.map((p) => this.item(p));
+    const union = (f: (it: ItemData) => string[] | undefined) => [...new Set(its.flatMap((it) => f(it) ?? []))].sort();
+    const tags = union((it) => it.tags);
+    const traits = union((it) => it.traits);
+    const kind = its.every((it) => it.store === 'cask') ? 'drink' : 'food';
+    const complexity = its.reduce((n, it) => n + (it.complexity ?? (it.kind === 'prepared' ? 1 : 0)), 0) + parts.length - 1;
+    const course: Course = kind === 'drink' ? 'drink'
+      : traits.includes('sweet') && !traits.some((t) => ['meaty', 'fishy', 'savory', 'fresh'].includes(t)) ? 'dessert'
+      : parts.length === 1 ? 'snack' : 'main';
+    const value = Math.max(1, its.reduce((n, it) => n + it.value, 0));
+    // named with the most worth first (the main part: "Trout with honey", not "Honey with trout")
+    const byWorth = [...its].sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
+    const name = mixName(byWorth.map((it) => it.name), kind === 'drink');
+    const d: DishData = { name, components: parts, kind, value, tags, complexity, reputation: Math.max(0, complexity - 1), course, traits };
+    this.dishes[id] = d;
+    this.items[id] = { ...d, kind: 'dish', sprite: { sheet: 'food', frame: kind === 'drink' ? 'mixed_mug' : 'mixed_plate' } } as unknown as ItemData;
+    return id;
+  }
+
+  /** Every tag a food can have (how it tastes, how it was cooked, what it's made of). */
+  foodTags(): string[] {
+    return (this.allTags ??= [...new Set(Object.values(this.items).filter((it) => it.kind === 'raw' || it.kind === 'prepared').flatMap((it) => it.traits ?? []))].sort());
+  }
+
+  private allTags?: string[];
+
+  /** Whether something can go on a plate the player makes up: any food (raw or prepped). */
+  isFood(id: string): boolean {
+    const k = this.items[id]?.kind;
+    return k === 'raw' || k === 'prepared';
+  }
+
   /** The dish made from exactly these components (in any order), if any. */
   dishFor(components: string[]): string | undefined {
     return this.byComponents.get([...components].sort().join('+'));
@@ -200,6 +259,21 @@ export class Content {
   stationOfArt(art: string): string | undefined {
     const frame = art.replace(/^anim:/, '').replace(/_f\d+$/, '');
     return Object.keys(this.stations).find((k) => this.stations[k].sprite.frame === frame);
+  }
+
+  /**
+   * Whether something served will do for a course, by what it is and its tags: a drink is a drink; any
+   * food will do for a snack; something sweet, for a dessert; for a main, something hearty, meaty or
+   * fishy, or a plate of more than one thing. (Its own course always will.)
+   */
+  suits(id: string, course: Course): boolean {
+    if (this.course(id) === course) return true;
+    const drink = this.items[id]?.kind === 'dish' ? this.dishes[id]?.kind === 'drink' : this.items[id]?.store === 'cask';
+    if (course === 'drink' || drink) return course === 'drink' && drink;
+    const t = this.traits(id);
+    if (course === 'snack') return true;
+    if (course === 'dessert') return t.includes('sweet');
+    return t.some((x) => ['hearty', 'meaty', 'fishy'].includes(x)) || (this.dishes[id]?.components.length ?? 1) > 1;
   }
 
   /** Which course something served is (a dish's, or a snack served as it is). */

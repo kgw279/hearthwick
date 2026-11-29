@@ -33,7 +33,7 @@ import { Pops } from './fx';
 import { drawItem, drawSlot, SLOT } from './items';
 import { Nav, type Screen } from './screen';
 import { drawText, measure, wrap } from './text';
-import { drawTag, TAG_SIZE } from './tags';
+import { drawTastes, drawWant } from './tags';
 
 const W = 464;
 const H = 248;
@@ -317,7 +317,12 @@ export class TableScreen implements Screen {
   private drawGuest(r: Renderer, g: Guest, p: { x: number; y: number }, placing: number | null): void {
     const { assets, content, service } = this;
     r.sprite(`${g.look}_down_idle`, p.x + 2, p.y + 4);
-    drawText(r, assets, content.folk[g.folk]?.name ?? g.folk, p.x + 38, p.y + 6);
+    const folk = content.folk[g.folk]?.name ?? g.folk;
+    drawText(r, assets, folk, p.x + 38, p.y + 6);
+    // their tastes: what they like, and what they can't abide (past the talk button, if they're chatty)
+    if (g.state !== 'room' && g.state !== 'checkout' && g.state !== 'settled') {
+      drawTastes(r, g.likes, g.dislikes, p.x + 38 + measure(folk) + 6 + (g.chatty ? 14 : 0), p.y + 4);
+    }
     if (g.state === 'room') {
       // asking for a room: their patience, and what they'd like in it
       this.drawChits(r, g, p);
@@ -350,18 +355,7 @@ export class TableScreen implements Screen {
       const got = g.got[c];
       const w = g.order[c]!;
       if (got) drawItem(r, assets, content, got.dish, sx, p.y + 3);
-      else if (w.dish) drawItem(r, assets, content, w.dish, sx, p.y + 3, 1, true);
-      else {
-        // the course's icon, and beside it the kind they'd like; or the icon alone, for anything
-        if (w.trait) {
-          drawTag(r, c, sx + 3, p.y + 6);
-          drawTag(r, w.trait, sx + SLOT - TAG_SIZE - 3, p.y + 6);
-        } else drawTag(r, c, sx + Math.round((SLOT - TAG_SIZE) / 2), p.y + 6);
-        r.ctx.globalAlpha = 0.75;
-        const label = w.trait ?? 'any';
-        drawText(r, assets, label, sx + Math.round((SLOT - measure(label)) / 2), p.y + 21);
-        r.ctx.globalAlpha = 1;
-      }
+      else drawWant(r, assets, content, c, w, sx, p.y + 3, p.y + 21);
     });
   }
 
@@ -449,8 +443,7 @@ export class TableScreen implements Screen {
     if (chosen && inHand && !isSetting(inHand)) {
       const c = service.wants(chosen)[this.slot];
       const dish = inHand.dish;
-      const fit = service.fit(chosen, c, dish);
-      const says = fit === 'right' ? `Their ${c}: just right` : fit === 'not asked' ? `Their ${c}: not what they asked for` : `Their ${c}: but it's not a ${c}!`;
+      const says = `Their ${COURSE_NAMES[c]}: ${service.verdict(service.rate(chosen, c, dish), c)}`;
       r.ctx.globalAlpha = 0.9;
       drawText(r, assets, says, this.x + 20 + measure(this.title), this.y + 10);
       r.ctx.globalAlpha = 1;
@@ -466,8 +459,12 @@ export class TableScreen implements Screen {
       r.ctx.globalAlpha = 1;
     } else if (chosen && this.pane === 'seats') {
       const want = service.wants(chosen).map((c) => service.describe(c, chosen.order[c]!)).join(', ');
+      const tastes = `Likes ${chosen.likes.join(', ')}${chosen.dislikes.length ? ` (not ${chosen.dislikes.join(', ')})` : ''}`;
+      const room = W - 32 - measure(this.title);
       r.ctx.globalAlpha = 0.8;
-      drawText(r, assets, `Wants ${want}`, this.x + 20 + measure(this.title), this.y + 10);
+      // what they want, and their tastes (if there's room for them on the line)
+      const line = measure(`Wants ${want}. ${tastes}`) <= room ? `Wants ${want}. ${tastes}` : `Wants ${want}`;
+      drawText(r, assets, line, this.x + 20 + measure(this.title), this.y + 10);
       r.ctx.globalAlpha = 1;
     }
 

@@ -20,7 +20,7 @@ import type { Guest, Service } from '../state/service';
 import { BookTab } from './bookTab';
 import { drawCoins, drawItem, drawSlot, SLOT } from './items';
 import { Nav, type Screen } from './screen';
-import { drawTag, TAG_SIZE } from './tags';
+import { drawWant } from './tags';
 import { drawText, measure, wrap } from './text';
 
 const W = 464;
@@ -150,17 +150,7 @@ export class JournalScreen implements Screen {
     const got = g.got[c];
     const w = g.order[c]!;
     if (got) drawItem(r, assets, content, got.dish, x, y);
-    else if (w.dish) drawItem(r, assets, content, w.dish, x, y, 1, true);
-    else {
-      if (w.trait) {
-        drawTag(r, c, x + 3, y + 3);
-        drawTag(r, w.trait, x + SLOT - TAG_SIZE - 3, y + 3);
-      } else drawTag(r, c, x + Math.round((SLOT - TAG_SIZE) / 2), y + 3);
-      r.ctx.globalAlpha = 0.75;
-      const label = w.trait ?? 'any';
-      drawText(r, assets, label, x + Math.round((SLOT - measure(label)) / 2), y + 18);
-      r.ctx.globalAlpha = 1;
-    }
+    else drawWant(r, assets, content, c, w, x, y, y + 18);
   }
 
   draw(r: Renderer): void {
@@ -259,8 +249,7 @@ export class JournalScreen implements Screen {
       const got = g.got[c];
       drawText(r, assets, `Wanted ${service.describe(c, g.order[c]!)}`, x + SLOT + 6, y + 5);
       r.ctx.globalAlpha = 0.75;
-      const fit = !got ? 'Never came' : got.fit === 'right' ? `Had ${content.itemName(got.dish)}: just right`
-        : got.fit === 'not asked' ? `Had ${content.itemName(got.dish)}: not what they asked` : `Had ${content.itemName(got.dish)}: the wrong course`;
+      const fit = !got ? 'Never came' : `Had ${content.itemName(got.dish)}: ${got.rating ? service.verdict(got.rating, c) : 'served'}`;
       drawText(r, assets, fit, x + SLOT + 6, y + 17);
       r.ctx.globalAlpha = 1;
       y += SLOT + 4;
@@ -268,6 +257,7 @@ export class JournalScreen implements Screen {
     const o = g.outcome;
     const lines: Array<{ text: string; dim?: boolean }> = [];
     // what they told you, and their night's stay
+    lines.push({ text: `Liked things ${g.likes.join(', ')}${g.dislikes.length ? `. Couldn't abide anything ${g.dislikes.join(' or ')}` : ''}`, dim: true });
     for (const said of g.said) lines.push({ text: `${said.food ? 'They told you: ' : 'Said: '}"${said.line}"`, dim: !said.food });
     if (g.room) lines.push({ text: `Wanted a room with ${g.room.wants.map((c) => content.rooms.comforts[c].want).join(', ') || 'nothing special'}`, dim: true });
     if (g.stay) {

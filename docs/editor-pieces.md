@@ -304,9 +304,9 @@ None.
 - bees
 - jumping_trout
 
-## Food (1629)
+## Food (1631)
 
-Every item's icon (1629), placed as a decoration.
+Every item's icon (1631), placed as a decoration.
 
 ## People (13)
 

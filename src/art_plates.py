@@ -27,6 +27,26 @@ def _mug(s):
     s.rect(22, 15, 25, 16, 'B'); s.rect(24, 16, 25, 22, 'B'); s.rect(22, 22, 25, 23, 'B')   # handle
 
 
+def mixed(drink=False):
+    """A plate (or mug) of the player's own making, not a known dish: the same picture for every one (its
+    name and tags say what's in it). A heap of this and that on a plate; a mug of something swirled."""
+    s = Sprite()
+    if drink:
+        _mug(s)
+        s.rect(10, 14, 20, 16, 'k'); s.rect(12, 15, 18, 15, 'H'); s.set(11, 14, 'W'); s.set(17, 14, 'W')
+        for x, y in ((12, 10), (15, 8), (18, 10)): s.set(x, y, 'W')   # steam
+        s.outline()
+        return s
+    _plate(s)
+    s.ellipse(16, 17, 8, 4.5, 'H')                       # the heap
+    for x, y, c in ((11, 16, 'G'), (13, 14, 'R'), (16, 13, 'y'), (19, 15, 'r'), (21, 17, 'G'), (14, 18, 'B'),
+                    (18, 18, 'R'), (16, 16, 'k'), (12, 19, 'y'), (20, 13, 'G')):
+        s.set(x, y, c); s.set(x + 1, y, c)
+    s.rect(15, 9, 15, 13, 'b'); s.rect(16, 9, 18, 10, 'R')   # a little flag: the cook's own
+    s.outline()
+    return s
+
+
 def plated(components, drink=False):
     s = Sprite()
     if drink:

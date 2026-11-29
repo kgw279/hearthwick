@@ -7,12 +7,14 @@
  *
  * Guests come in at the door, walk to a free seat (see game/seating.ts) and order one or more courses: a
  * drink, a snack, a main, a dessert (at the bar, just drinks and snacks). Each is anything of that
- * course, something of a kind ("a baked snack"), or something in particular. Besides what they ask for,
- * each quietly craves something (their folk's tastes, by weighted chance): served it, they're delighted;
- * not, they say what they'd have liked as they go. The player serves something ready into any of a
- * guest's course slots: the wrong course, or not what was asked, is accepted but remembered (less renown,
- * a less happy guest). With every slot filled, they eat a while, pay, earn the inn renown (renown.ts),
- * and walk out, leaving their dishes at their seat: nobody sits there till they're cleared.
+ * course, something with a tag or two ("a sweet, baked dessert"), or something in particular. Each guest
+ * also has tastes of their own: food tags they like and tags they can't abide (drawn from their folk's).
+ * The player serves anything ready into any of a guest's course slots, a known dish or a plate of their
+ * own making alike: it's weighed by its tags (rate): how much of what they asked for it has, how much of
+ * what they like, less for what they can't abide and for the wrong course. That score is their
+ * satisfaction with it, and the round's (all its courses) is their mood, what they pay (more or less than
+ * the worth of it) and much of the renown they earn the inn (renown.ts). With every slot filled, they eat
+ * a while, pay, and walk out, leaving their dishes at their seat: nobody sits there till they're cleared.
  *
  * Most meals come with a drink, and a guest who orders just one thing mostly wants a drink (more often
  * than not something brewed). A guest who's finished their drink may stay for another round (some folk
@@ -35,11 +37,18 @@ import type { Reputation } from './reputation';
 import type { Rooms } from './rooms';
 
 /**
- * Something served: the dish (or snack served as it is) and what it's on (a plate or bowl, or a mug).
- * Once a guest has it: how long they'd waited (seconds since they sat), and how well it fit the slot it
- * went in (what they asked for; the right course but not what they asked; the wrong course).
+ * How a guest took something served for a course, from its tags: its score (0 to 1, their satisfaction
+ * with it); whether it was the course they wanted; which tags they asked for it had and hadn't; which
+ * of the things they like it was, and which they can't abide.
  */
-export interface Served { dish: string; ware: string; after?: number; fit?: 'right' | 'not asked' | 'wrong course' }
+export interface Rating { score: number; course: boolean; asked: string[]; missed: string[]; liked: string[]; disliked: string[] }
+
+/**
+ * Something served: the dish (or snack served as it is, or a plate of the player's own) and what it's on
+ * (a plate or bowl, or a mug). Once a guest has it: how long they'd waited (seconds since they sat), and
+ * how they took it.
+ */
+export interface Served { dish: string; ware: string; after?: number; rating?: Rating }
 export type Meal = Partial<Record<Course, Served>> & { cutlery?: string };
 
 /** A place setting cleared from a seat: its dirty dishes, carried in a ready slot to the wash station. */
@@ -50,8 +59,11 @@ export const isSetting = (s: ReadySlot | undefined): s is Setting => !!s && 'dir
 /** How many ready slots there are (plated dishes and cleared settings alike). */
 export const READY_MAX = 4;
 
-/** What a guest wants for a course: something in particular, something of a kind, or (neither) anything. */
-export interface Want { dish?: string; trait?: string }
+/**
+ * What a guest asks for, for a course: a dish in particular (dish), or something with these tags (a
+ * sweet, baked dessert), or (no tags) anything. Anything at all can be served: it's weighed by its tags.
+ */
+export interface Want { dish?: string; tags: string[] }
 export type Order = Partial<Record<Course, Want>>;
 
 /** How a visit (or a round of it, or a night's stay) went. */
@@ -67,13 +79,14 @@ export interface Outcome {
 }
 
 export interface Guest {
-  /** Their sprite (a guest look: dwarf, elf...) and folk (what they like). */
+  /** Their sprite (a guest look: dwarf, elf...) and folk (what they tend to like). */
   look: string;
   folk: string;
   bar: boolean;
   order: Order;
-  /** What they quietly crave (a trait), whatever they asked for. */
-  craving: string;
+  /** Food tags they like (more of them in what they have, the happier they are) and can't abide. */
+  likes: string[];
+  dislikes: string[];
   /** What's been brought so far. */
   got: Meal;
   /**
@@ -219,11 +232,18 @@ export class Service {
     return COURSES.filter((c) => c in g.order);
   }
 
-  /** A want in words: "any drink", "a baked snack", "Honey Cake". */
+  /** A want in words: "any drink", "a sweet, baked dessert", "Honey Cake". */
   describe(c: Course, w: Want): string {
     if (w.dish) return this.content.itemName(w.dish);
-    if (w.trait) return `a ${w.trait} ${COURSE_NAMES[c]}`;
+    if (w.tags.length) return `a ${w.tags.join(', ')} ${COURSE_NAMES[c]}`;
     return `any ${COURSE_NAMES[c]}`;
+  }
+
+  /** How a guest took something, in a few words: "just right", "not quite (not sweet)", "can't abide it (fishy)". */
+  verdict(r: Rating, c: Course): string {
+    const why = r.disliked.length ? `${r.disliked.join(', ')}!` : !r.course ? `not a ${COURSE_NAMES[c]}` : r.missed.length ? `not ${r.missed.join(', ')}` : '';
+    const how = r.disliked.length ? "can't abide it" : r.score >= 0.8 ? 'just right' : r.score >= 0.55 ? 'good' : r.score >= 0.3 ? 'not quite' : 'not for them';
+    return why && r.score < 0.8 ? `${how} (${why})` : how;
   }
 
   /**
@@ -317,9 +337,7 @@ export class Service {
   private relax(g: Guest): void {
     g.state = 'relaxing';
     g.eating = RELAX_TIME;
-    const served = this.wants(g).map((w) => g.got[w]!);
-    const right = served.filter((x) => x.fit === 'right').length + (this.satisfied(g) ? 1 : 0);
-    g.chatty = this.moodToTalk(right / (served.length + 1));
+    g.chatty = this.moodToTalk(this.satisfaction(g));
     this.changed();
   }
 
@@ -370,8 +388,7 @@ export class Service {
     g.then = undefined;
     if (then === 'round' || (g.got.drink && rounds < again.rounds && this.rng() < again.chance)) {
       o.remark = then === 'round' ? "Another round, and I'll tell you the rest!" : 'That hit the spot! Same again?';
-      this.nextRound(g, served, { drink: this.want(menu.drink, g.folk, 'drink') });
-      g.craving = this.craving(g.folk, ['drink']);
+      this.nextRound(g, served, { drink: this.want(menu.drink, g, 'drink') });
     } else if (hours.rooms && (then === 'room' || (hours.evening && this.rng() < ROOM_ASK))) {
       o.remark = then === 'room' ? "I'm done in. Have you a bed for me?" : 'Have you a room for the night?';
       this.nextRound(g, served, {});
@@ -475,9 +492,11 @@ export class Service {
     return null;
   }
 
-  /** Whether what they had included what they were craving. */
-  private satisfied(g: Guest): boolean {
-    return COURSES.some((c) => g.got[c] && this.content.traits(g.got[c]!.dish).includes(g.craving));
+  /** How satisfied a guest is with this round, 0 to 1: how they took each course they asked for (none yet: 0). */
+  satisfaction(g: Guest): number {
+    const w = this.wants(g);
+    if (!w.length) return 0;
+    return w.reduce((n, c) => n + (g.got[c]?.rating?.score ?? 0), 0) / w.length;
   }
 
   /** The dirty pieces from what's in front of a guest now. */
@@ -507,8 +526,9 @@ export class Service {
   }
 
   /**
-   * What a round comes to: paying for what they had (a coin less for a main without cutlery), the inn's
-   * renown for it, and what they say about it.
+   * What a round comes to: paying for what they had (more the happier they are, up to a fifth more;
+   * less, down to a little over half; a coin less for a main without cutlery), the inn's renown for it,
+   * and what they say about it (their satisfaction is their mood, less for a messy table).
    */
   private settle(g: Guest): Outcome {
     const served = COURSES.map((c) => g.got[c]).filter((s): s is Served => !!s);
@@ -517,21 +537,34 @@ export class Service {
     let mood: number;
     let remark: string;
     {
-      coins = Math.max(1, served.reduce((n, s) => n + this.worth(s), 0) - (g.got.main && !g.got.cutlery ? 1 : 0));
-      awards = renownFor({ guest: g, content: this.content, recent: this.recent, craved: this.satisfied(g) }).awards;
+      const sat = this.satisfaction(g);
+      const worth = served.reduce((n, s) => n + this.worth(s), 0);
+      coins = Math.max(1, Math.round(worth * (0.6 + 0.6 * sat)) - (g.got.main && !g.got.cutlery ? 1 : 0));
+      awards = renownFor({ guest: g, content: this.content, recent: this.recent, satisfaction: sat }).awards;
       for (const s of served) {
         this.recent.push(s.dish);
         if (this.recent.length > RECENT) this.recent.shift();
       }
-      const misses = served.filter((s) => s.fit && s.fit !== 'right').length;
       const messy = g.mess > MESSY;
-      mood = Math.max(0.2, Math.min(1, 0.8 - misses * 0.2 - (messy ? 0.2 : 0) + (this.satisfied(g) ? 0.2 : 0)));
-      remark = this.satisfied(g) ? `I loved how ${g.craving} that was!`
-        : misses ? 'Not quite what I asked for...'
-        : messy ? 'Someone ought to clear those dishes...' : `That was good, but could have been more ${g.craving}.`;
+      mood = Math.max(0.1, Math.min(1, sat - (messy ? 0.15 : 0)));
+      remark = this.remark(g, served, sat, messy);
     }
     // a very bad visit takes renown away
     return { how: 'paid', coins, renown: awards.reduce((n, a) => n + a.points, 0), awards, mood, remark };
+  }
+
+  /** What a guest says of a round, from how they took it. */
+  private remark(g: Guest, served: Served[], sat: number, messy: boolean): string {
+    const ratings = served.map((s) => s.rating).filter((r): r is Rating => !!r);
+    const hated = ratings.flatMap((r) => r.disliked)[0];
+    if (hated) return `I can't abide anything ${hated}!`;
+    const liked = [...new Set(ratings.flatMap((r) => r.liked))];
+    const wished = g.likes.find((t) => !liked.includes(t));
+    if (sat >= 0.8) return liked.length ? `Lovely and ${liked[0]}, just how I like it!` : 'Just what I wanted!';
+    if (messy) return 'Someone ought to clear those dishes...';
+    if (sat >= 0.55) return wished ? `That was good, though I do like things ${wished}.` : 'That was good.';
+    if (sat >= 0.3) return 'Not quite what I was after...';
+    return "That wasn't for me at all.";
   }
 
   /** A guest leaves without what they wanted (gave up waiting, sent away, no room for them). */
@@ -563,12 +596,12 @@ export class Service {
     return g;
   }
 
-  /** A new guest (of some folk, at random) coming in to a seat, wanting what's in the order. */
+  /** A new guest (of some folk, at random) coming in to a seat, with tastes of their own, wanting what's in the order. */
   private newGuest(seat: SeatRef, order: Order): Guest {
     const look = this.looks[Math.floor(this.rng() * this.looks.length)];
     const folk = this.content.folk[look] ? look : 'human';
     return {
-      look, folk, bar: seat.bar, order, craving: this.craving(folk, COURSES.filter((c) => c in order)), got: {}, state: 'arriving', walk: seat.walk ?? 3, walkTotal: seat.walk ?? 3,
+      look, folk, bar: seat.bar, order, ...this.tastes(folk), got: {}, state: 'arriving', walk: seat.walk ?? 3, walkTotal: seat.walk ?? 3,
       patience: PATIENCE, patienceMax: PATIENCE, eating: 0, waited: 0, mess: 0, seated: this.seatedCount++, seat: seat.key,
       had: [], leftovers: [], said: [], chatty: false,
     };
@@ -584,67 +617,89 @@ export class Service {
     const food = allowed.filter((c) => c !== 'drink').sort(() => this.rng() - 0.5);
     const drink = this.rng() < (most === 1 ? ONLY_DRINK : WITH_DRINK);
     const courses = drink ? ['drink' as Course, ...food.slice(0, most - 1)] : food.slice(0, most);
-    for (const c of courses) g.order[c] = this.want(menu[c], g.folk, c);
-    g.craving = this.craving(g.folk, courses);
+    for (const c of courses) g.order[c] = this.want(menu[c], g, c);
     this.guests.set(seat.key, g);
     this.visits.push(g);
     this.changed();
   }
 
   /**
-   * What a guest of a folk quietly craves: drawn by the folk's weights, from what what they've ordered
-   * could be (a guest after just a drink craves something a drink can be, not something grilled). If
-   * nothing their folk likes could be, any of what it could be.
+   * A guest's tastes: a few food tags they like, drawn by their folk's (what it craves, by weight, and
+   * likes), and what they can't abide: their folk's hate, and sometimes something of their own.
    */
-  private craving(folk: string, courses: Course[]): string {
-    const could = new Set<string>();
-    for (const id of [...Object.keys(this.content.dishes), ...this.content.snacks]) {
-      if (courses.includes(this.content.course(id))) for (const t of this.content.traits(id)) could.add(t);
+  private tastes(folk: string): { likes: string[]; dislikes: string[] } {
+    const f = this.content.folk[folk];
+    const weights = new Map<string, number>(Object.entries(f?.cravings ?? { hearty: 1 }));
+    for (const t of f?.likes ?? []) weights.set(t, (weights.get(t) ?? 0) + 2);
+    const likes: string[] = [];
+    const n = 2 + (this.rng() < 0.5 ? 1 : 0);
+    while (likes.length < n && weights.size) {
+      let r = this.rng() * [...weights.values()].reduce((a, b) => a + b, 0);
+      const pick = [...weights].find(([, w]) => (r -= w) <= 0)?.[0] ?? [...weights.keys()].at(-1)!;
+      likes.push(pick);
+      weights.delete(pick);
     }
-    const all = Object.entries(this.content.folk[folk]?.cravings ?? { hearty: 1 });
-    const fit = all.filter(([t]) => could.has(t));
-    const w = fit.length ? fit : [...could].map((t): [string, number] => [t, 1]);
-    if (!w.length) return all[0]?.[0] ?? 'hearty';
-    let r = this.rng() * w.reduce((n, [, v]) => n + v, 0);
-    for (const [t, v] of w) if ((r -= v) <= 0) return t;
-    return w[w.length - 1][0];
+    const dislikes = f?.hates && !likes.includes(f.hates) ? [f.hates] : [];
+    if (this.rng() < 0.5) {
+      const other = this.content.foodTags().filter((t) => !likes.includes(t) && !dislikes.includes(t));
+      if (other.length) dislikes.push(other[Math.floor(this.rng() * other.length)]);
+    }
+    return { likes, dislikes };
   }
 
   /**
-   * What a guest wants for a course: anything (most, early on); else something of a kind (a trait of
-   * something they could be served) or, as the inn's name grows, something in particular.
+   * What a guest asks for, for a course: anything (most, early on); else something with a tag or two
+   * (those of something on the menu, so it can be had: more likely things they like) or, as the inn's
+   * name grows, something in particular.
    */
-  private want(options: string[], folk: string, course: Course): Want {
+  private want(options: string[], g: Guest, course: Course): Want {
     // a drink: more often than not, something brewed (whether or not there's any to hand)
     if (course === 'drink' && this.rng() < BREWED) {
       const brewed = options.filter((d) => this.content.traits(d).includes('brewed'));
-      return brewed.length && this.rng() < 0.5 ? { dish: this.favourite(brewed, folk, (d) => this.content.dishTags(d)) } : { trait: 'brewed' };
+      return brewed.length && this.rng() < 0.5 ? { dish: this.favourite(brewed, g, (d) => this.content.traits(d)), tags: [] } : { tags: ['brewed'] };
     }
     const r = this.rng();
-    if (!options.length || r < this.reputation.anything) return {};
+    if (!options.length || r < this.reputation.anything) return { tags: [] };
+    const pick = this.favourite(options, g, (d) => this.content.traits(d));
     if (r < this.reputation.anything + (1 - this.reputation.anything) * 0.6) {
-      const traits = [...new Set(options.flatMap((d) => this.content.traits(d)))];
-      if (traits.length) return { trait: this.favourite(traits, folk, (t) => [t]) };
+      // a tag or two of something on the menu: what they like about it first
+      const likes = new Set(g.likes);
+      const tags = [...this.content.traits(pick)].sort((a, b) => Number(likes.has(b)) - Number(likes.has(a)) || this.rng() - 0.5);
+      return { tags: tags.slice(0, this.reputation.level >= 3 && this.rng() < 0.4 ? 2 : 1).sort() };
     }
-    return { dish: this.favourite(options, folk, (d) => this.content.dishTags(d)) };
+    return { dish: pick, tags: [] };
   }
 
-  /** One of a list, more likely one this folk likes (by the tags `tags` gives each). */
-  private favourite(list: string[], folk: string, tags: (x: string) => string[]): string {
-    const likes = new Set(this.content.folk[folk]?.likes ?? []);
-    const weights = list.map((d) => 1 + tags(d).filter((t) => likes.has(t)).length * 2);
+  /** One of a list, more likely one with tags (by `tags`) the guest likes, and less one they can't abide. */
+  private favourite(list: string[], g: Guest, tags: (x: string) => string[]): string {
+    const weights = list.map((d) => {
+      const t = tags(d);
+      return Math.max(0.2, 1 + t.filter((x) => g.likes.includes(x)).length * 2 - t.filter((x) => g.dislikes.includes(x)).length * 2);
+    });
     let r = this.rng() * weights.reduce((a, b) => a + b, 0);
     for (let i = 0; i < list.length; i++) if ((r -= weights[i]) <= 0) return list[i];
     return list[list.length - 1];
   }
 
-  /** How well a dish fits a guest's slot for a course. */
-  fit(g: Guest, c: Course, dish: string): NonNullable<Served['fit']> {
-    if (this.content.course(dish) !== c) return 'wrong course';
-    const w = g.order[c] ?? {};
-    if (w.dish && w.dish !== dish) return 'not asked';
-    if (w.trait && !this.content.traits(dish).includes(w.trait)) return 'not asked';
-    return 'right';
+  /**
+   * How a guest takes something served for a course, by its tags: how much of what they asked for it
+   * has (the very dish asked for: all of it; another: how many of that dish's tags it shares, a little
+   * short of it), and of what they like; less for each thing they can't abide in it, and for something
+   * that won't do for the course (Content.suits). Its score is their satisfaction with it, 0 to 1.
+   */
+  rate(g: Guest, c: Course, dish: string): Rating {
+    const tags = new Set(this.content.traits(dish));
+    const w = g.order[c] ?? { tags: [] };
+    const course = this.content.suits(dish, c);
+    const want = w.dish ? (w.dish === dish ? [] : this.content.traits(w.dish)) : w.tags;
+    const asked = want.filter((t) => tags.has(t));
+    const missed = want.filter((t) => !tags.has(t));
+    const req = w.dish === dish ? 1 : want.length ? (asked.length / want.length) * (w.dish ? 0.8 : 1) : 1;
+    const liked = g.likes.filter((t) => tags.has(t));
+    const disliked = g.dislikes.filter((t) => tags.has(t));
+    const like = g.likes.length ? Math.min(1, liked.length / Math.min(2, g.likes.length)) : 1;
+    const score = Math.max(0, Math.min(1, 0.55 * req + 0.45 * like - 0.35 * disliked.length - (course ? 0 : 0.3)));
+    return { score, course, asked, missed, liked, disliked };
   }
 
   /**
@@ -664,7 +719,7 @@ export class Service {
     if (!(c in g.order)) return `They didn't want a ${COURSE_NAMES[c]}`;
     if (g.got[c]) return `They already have their ${COURSE_NAMES[c]}`;
     this.ready.splice(ready, 1);
-    g.got = { ...g.got, [c]: { ...s, after: g.waited, fit: this.fit(g, c, s.dish) } };
+    g.got = { ...g.got, [c]: { ...s, after: g.waited, rating: this.rate(g, c, s.dish) } };
     if (this.content.course(s.dish) === 'main' && !g.got.cutlery) g.got.cutlery = cutlery() ?? undefined;
     g.patience += PATIENCE_PER_PART;
     g.patienceMax += PATIENCE_PER_PART;

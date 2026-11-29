@@ -2,10 +2,10 @@
  * The plating station: making up dishes and drinks, which then wait here ready to serve (up to four at
  * a time; tables and the bar are served from them).
  *  - Left: the ingredients to hand (the inn's stores and the bag) that go into some dish, by name.
- *  - Middle: the plate being made up. What dish its ingredients make shows only once they're exactly a
- *    dish's components (venison and honey glaze...); a raw snack on its own (an apple) is plated as it
- *    is. Plating takes a clean plate (a mug for a drink; a bowl if there are no plates). The plate stays
- *    made up, so it can be plated again.
+ *  - Middle: the plate being made up: anything at all. Exactly a known dish's components (venison and
+ *    honey glaze...) make that dish; a snack on its own (an apple) is plated as it is; anything else is a
+ *    plate of your own making, named for what's on it, with all its tags (a guest weighs it by them like
+ *    any dish). Plating takes a clean plate (a mug for drinks alone; a bowl if there are no plates).
  *  - Right: what's ready to serve.
  * Controls as at the prep stations: A (E, click) puts on; X (F, right-click) takes off (on what's ready:
  * unplates it, back to the stores); RT (X key, click the result) plates it; Y (R) clears the plate; View
@@ -16,7 +16,8 @@ import type { Assets } from '../core/assets';
 import type { Device, Input } from '../core/input';
 import type { Renderer } from '../core/renderer';
 import { VIEW_H, VIEW_W } from '../core/renderer';
-import type { Content } from '../game/data';
+import { COURSE_NAMES, type Content } from '../game/data';
+import { drawTags } from './tags';
 import type { Cookbook } from '../state/cookbook';
 import type { Stack } from '../state/inventory';
 import type { Kitchen } from '../state/kitchen';
@@ -69,7 +70,7 @@ export class PlatingScreen implements Screen {
     private readonly assets: Assets,
   ) {
     this.size = content.mostComponents();
-    this.usable = new Set([...content.dishComponents(), ...content.snacks]);
+    this.usable = new Set(Object.keys(content.items).filter((id) => content.isFood(id))); // anything can go on a plate
     this.book = new RecipeBook(() => cookbook.at('plate'), (i) => kitchen.have(i), content, assets);
   }
 
@@ -87,12 +88,6 @@ export class PlatingScreen implements Screen {
       .map((item) => ({ item, count: this.kitchen.have(item) - this.plate.filter((p) => p === item).length }))
       .filter((s) => s.count > 0 || this.plate.includes(s.item))
       .sort((a, b) => this.content.itemName(a.item).localeCompare(this.content.itemName(b.item)));
-  }
-
-  /** Whether what's on the plate is part of some dish (more goes with it). */
-  private partOfSomething(): boolean {
-    const n = (list: string[], x: string) => list.filter((i) => i === x).length;
-    return Object.values(this.content.dishes).some((d) => d.components.length > this.plate.length && this.plate.every((p) => n(d.components, p) >= n(this.plate, p)));
   }
 
   private dish(): string | undefined {
@@ -183,11 +178,11 @@ export class PlatingScreen implements Screen {
   private make(): void {
     if (!this.plate.length && this.again.length) this.fill(this.again);
     const dish = this.dish();
-    if (!dish) return this.say(this.plate.length ? "That isn't a dish" : 'Put some ingredients on the plate first');
+    if (!dish) return this.say('Put some food on the plate first');
     const why = this.kitchen.plate(dish, this.ready);
     if (why) return this.say(why);
     const name = this.content.itemName(dish);
-    const learned = !!this.content.dishes[dish] && this.cookbook.learn('plate', dish, this.content.dish(dish).components);
+    const learned = !!this.content.dishes[dish] && !this.content.isMix(dish) && this.cookbook.learn('plate', dish, this.content.dish(dish).components);
     const slot = this.readySlot(this.ready.length - 1);
     this.pops.pop(slot.x + SLOT / 2, slot.y + SLOT / 2, this.time, { item: dish, text: learned ? `New dish! ${name}` : `${name} is ready`, big: learned });
     this.say(learned ? `${name} is in your recipe book` : `${name} is ready to serve`);
@@ -306,16 +301,19 @@ export class PlatingScreen implements Screen {
     const width = this.x + W - PAD - tx;
     if (dish) {
       drawItem(r, assets, content, dish, res.x, res.y);
-      drawText(r, assets, content.itemName(dish), tx, res.y + 4);
+      drawText(r, assets, wrap(content.itemName(dish), width)[0], tx, res.y);
       const why = kitchen.canPlate(dish, this.ready);
       const ware = kitchen.ware(dish);
       r.ctx.globalAlpha = 0.7;
-      drawText(r, assets, why ?? `On a ${content.itemName(ware!).toLowerCase()}`, tx, res.y + 18);
+      const what = `${content.isMix(dish) ? 'Your own' : 'A'} ${COURSE_NAMES[content.course(dish)]}`;
+      drawText(r, assets, why ?? `${what}, on a ${content.itemName(ware!).toLowerCase()}`, tx, res.y + 11);
       r.ctx.globalAlpha = 1;
+      // what a guest would weigh it by
+      drawTags(r, content.traits(dish), tx, res.y + 23);
     } else {
       if (this.plate.length) drawText(r, assets, '?', res.x + (SLOT - measure('?')) / 2, res.y + 12);
       r.ctx.globalAlpha = 0.7;
-      wrap(this.plate.length ? (this.partOfSomething() ? 'Something more goes with it...' : "That isn't a dish") : this.again.length ? '' : 'Put ingredients on the plate', width).slice(0, 2)
+      wrap(this.again.length ? '' : 'Put anything on the plate', width).slice(0, 2)
         .forEach((l, i) => drawText(r, assets, l, tx, res.y + 6 + i * 11));
       r.ctx.globalAlpha = 1;
     }
