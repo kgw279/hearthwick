@@ -1,7 +1,7 @@
 /**
  * A storage container (crate, chest, cupboard...): its slots (left) and your bag (right). Choose a
  * stack to move all of it across; X (or right-click) moves just one. Left/right cross between the two
- * grids at their edges; B / Esc leave. What doesn't fit on the other side stays where it was.
+ * grids at their edges, LB / RB jump across; B / Esc leave. What doesn't fit on the other side stays where it was.
  */
 import type { Assets } from '../core/assets';
 import type { Input } from '../core/input';
@@ -82,6 +82,8 @@ export class StorageScreen implements Screen {
     if (input.pressed('interact')) this.transfer(Infinity);
     if (input.pressed('cook')) this.transfer(1);
     if (input.pressed('recipes')) this.throwOut(buttonName(input.device, 'recipes'));
+    // LB / RB: straight to the other side
+    if (input.pressed('tab_prev') || input.pressed('tab_next')) this.cross(this.pane === 'box' ? 'bag' : 'box', Math.floor(this.sel[this.pane] / this.cols(this.pane)));
     return true;
   }
 
@@ -98,8 +100,10 @@ export class StorageScreen implements Screen {
     const { pane } = this;
     const cols = this.cols(pane);
     const i = this.sel[pane];
-    // across the gap: from the box's right edge to the bag's left, and back, on the same row
-    if (pane === 'box' && d.x > 0 && i % cols === cols - 1) return this.cross('bag', Math.floor(i / cols));
+    // across the gap: from the box's right edge to the bag's left, and back, on the same row (the right
+    // edge of a box with fewer slots than a row, like a bed's, is its last slot)
+    const last = i === this.inv(pane).slots.length - 1;
+    if (pane === 'box' && d.x > 0 && (i % cols === cols - 1 || last)) return this.cross('bag', Math.floor(i / cols));
     if (pane === 'bag' && d.x < 0 && i % cols === 0) return this.cross('box', Math.floor(i / cols));
     this.sel[pane] = gridMove(i, d, cols, this.inv(pane).slots.length);
   }

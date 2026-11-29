@@ -1,11 +1,18 @@
 /**
  * The editor's palette: everything placeable, grouped the way you'd look for it. Built from the atlas
  * and gamedata at startup, so new art and new forage show up without touching the editor.
+ *
+ * The pieces inventory: every atlas sheet is either drawn into tabs (GROUPS, and the pieces made from
+ * gamedata below) or listed in NOT_PIECES with why; and every frame of a sheet that is drawn in is
+ * offered, one way or another, unless an EXCUSED rule says why not. inventoryGaps() checks it (the
+ * editor reports any gap as a problem, and the map check script fails on one), so art can't quietly
+ * fall out of the picker. docs/editor-pieces.md lists what's in each tab (tools/pieces_inventory.py).
  */
 import type { Assets } from '../core/assets';
 import type { Content, ShopKind } from '../game/data';
 import type { PlacedProp } from '../world/layout';
 import { CONTAINERS } from '../world/containers';
+import { FACINGS, withFacing } from '../world/turn';
 
 /** The exit piece's art: an exit is painted to size and leads to another map (not seen in play). */
 export const EXIT_ART = 'exit_marker';
@@ -22,8 +29,11 @@ export interface Variant { key: string; label: string; apply: Partial<PlacedProp
 export function pieceKey(p: PlacedProp): string {
   return p.behavior?.type === 'forage' ? `forage:${p.behavior.node}` : String(p.sprite);
 }
-/** A placeable piece. One with variants is one entry for all of them, customized once it's placed. */
-export interface PaletteItem { name: string; prop: PlacedProp; variants?: Variant[] }
+/**
+ * A placeable piece. Variants: what else it can be, chosen in Customize once it's placed (a crop patch
+ * can be any crop). Keywords: other words search finds it by (what a wild plant yields: "honey").
+ */
+export interface PaletteItem { name: string; prop: PlacedProp; variants?: Variant[]; keywords?: string[] }
 export interface Category { name: string; items: PaletteItem[] }
 
 type Template = Omit<PlacedProp, 'x' | 'y' | 'sprite'>;
@@ -68,7 +78,7 @@ const GROUPS: Array<{ name: string; sheets: string[]; template: Template; living
   { name: 'Tables', sheets: ['tables', 'chairs'], template: {} },
   { name: 'Kitchen', sheets: ['stations', 'plating', 'animated'], template: {} },
   { name: 'Town', sheets: ['props', 'buildings', 'bridges_ns', 'bridges_ew', 'farm', 'carts', 'wagons', 'wagons_ns'], template: {} },
-  // trees, bushes, rocks (wild plants that are picked are in Forage: they work wherever they're placed)
+  // trees, bushes, rocks; and the wild plants to pick (forage, from gamedata: see foragePieces)
   { name: 'Nature', sheets: ['trees', 'foliage'], template: {} },
   { name: 'Animals', sheets: ['animals', 'ambient'], template: {}, living: true },
   { name: 'Food', sheets: ['food'], template: { collider: null } },
@@ -87,6 +97,8 @@ const BERRIES: Record<string, string> = {
   berry_bush: 'elderberries', blueberry_bush: 'blueberries', raspberry_bush: 'raspberries', blackberry_bush: 'blackberries',
   gooseberry_bush: 'gooseberries',
 };
+/** More words search finds a family's pieces by. */
+const FAMILY_WORDS: Record<string, string> = { 'crop plot': 'crops', 'berry bush': 'berries' };
 /** Wild plants by a plainer name. */
 const PLANT_NAMES: Record<string, string> = { oak_tree: 'acorn oak', water_well: 'spring well' };
 
@@ -97,23 +109,22 @@ function forageFamilies(): Array<{ name: string; variants: Variant[] }> {
   return [{ name: 'crop plot', variants: of(CROPS) }, { name: 'berry bush', variants: of(BERRIES) }];
 }
 
-/** The forage pieces: every wild plant, harvestable; the crops and berry bushes one piece each, with variants. */
+/**
+ * The forage pieces: every wild plant in gamedata, harvestable wherever it's placed, each a piece of its
+ * own. A crop patch can be changed to any other crop, and a berry bush to any other berry (Customize).
+ * Search finds each by what it yields too ("honey": the beehive).
+ */
 function foragePieces(content: Content): PaletteItem[] {
   const fams = forageFamilies();
-  const done = new Set<string>();
-  const out: PaletteItem[] = [];
-  for (const n of Object.keys(content.forageNodes)) {
+  return Object.entries(content.forageNodes).map(([n, node]) => {
     const fam = fams.find((f) => f.variants.some((v) => v.key === `forage:${n}`));
-    if (fam && done.has(fam.name)) continue;
-    if (fam) done.add(fam.name);
-    const node = fam ? (fam.variants[0].apply.behavior as { node: string }).node : n;
-    out.push({
-      name: fam?.name ?? PLANT_NAMES[n] ?? n.replace(/_/g, ' '),
-      prop: { x: 0, y: 0, collider: 'forage', behavior: { type: 'forage', node } },
+    return {
+      name: PLANT_NAMES[n] ?? n.replace(/_/g, ' '),
+      prop: { x: 0, y: 0, collider: 'forage', behavior: { type: 'forage', node: n } },
       variants: fam?.variants,
-    });
-  }
-  return out;
+      keywords: [...new Set([content.item(node.yields).name.toLowerCase(), ...(fam ? [fam.name, FAMILY_WORDS[fam.name]] : []), 'forage'])],
+    };
+  });
 }
 
 /** The custom shop pieces (a stall, a shop, a counter): placed selling the first theme, then customized. */
@@ -128,8 +139,73 @@ function shopPieces(content: Content): PaletteItem[] {
 /** Every piece with variants (by its key, see pieceKey): its family's name and variants. */
 export function variantsOf(palette: Category[]): Map<string, { name: string; variants: Variant[] }> {
   const out = new Map<string, { name: string; variants: Variant[] }>();
-  for (const c of palette) for (const it of c.items) for (const v of it.variants ?? []) out.set(v.key, { name: it.name, variants: it.variants! });
+  for (const c of palette) for (const it of c.items) if (it.variants) out.set(pieceKey(it.prop), { name: it.name, variants: it.variants });
   return out;
+}
+
+/** Atlas sheets that aren't pieces, and why: art the game draws some other way. */
+const NOT_PIECES: Record<string, string> = {
+  tiles: 'ground textures: painted with the ground brushes',
+  terrain_grass_dirt: 'ground edges: drawn by the ground painter',
+  terrain_grass_water: 'ground edges: drawn by the ground painter',
+  terrain_path: 'ground edges: drawn by the ground painter',
+  walls: 'room walls: painted with the wall brushes',
+  interior_walls: 'room walls: painted with the wall brushes',
+  floor_transitions: 'room floors: painted with the floor brushes',
+  actions: 'people sitting and eating: drawn by the game when they sit',
+  tableware_items: 'item icons (the bag, shops); place settings are in Tables',
+  supply_items: 'item icons (the bag, shops)',
+  service: 'serving trays and dishes carried in play',
+  tags: 'dish tag icons (menus)',
+};
+/** Sheets drawn into tabs by the pieces made from gamedata, not by GROUPS. */
+const MADE_FROM = ['characters', 'guests', 'forage'];
+
+/** Art in a drawn-in sheet that isn't a piece of its own, and why (checked by inventoryGaps). */
+const EXCUSED: Array<{ test: RegExp; why: string }> = [
+  { test: RETIRED, why: 'retired art' },
+  { test: /_(walk|run)\d*$|_walk\d|_run\d/, why: 'a walk or run frame: shown when it moves' },
+  { test: /^market_stall_/, why: 'a market stall look (the market stall piece: Customize, and R to turn it)' },
+  { test: /^(bakery|butcher|dairy|fishmonger|spice_shop|general_store)$/, why: 'a shop look (the shop piece: Customize)' },
+];
+
+/**
+ * Gaps in the pieces inventory (see the top): atlas sheets nobody's said what to do with, and art in a
+ * drawn-in sheet that no piece shows (in any variant, facing, look or state) and no rule excuses.
+ */
+export function inventoryGaps(palette: Category[], assets: Assets, content: Content): string[] {
+  const offered = new Set<string>();
+  const frames = (sprite: PlacedProp['sprite']): string[] => {
+    if (sprite === undefined) return [];
+    if (Array.isArray(sprite)) return sprite;
+    return sprite.startsWith('anim:') ? assets.animation(sprite.slice(5)) : [sprite];
+  };
+  for (const c of palette) {
+    for (const it of c.items) {
+      for (const p of [it.prop, ...(it.variants ?? []).map((v) => ({ ...it.prop, ...v.apply }))]) {
+        frames(p.sprite).forEach((f) => offered.add(f));
+        if (p.behavior?.type === 'forage') {
+          const n = content.forageNodes[p.behavior.node];
+          offered.add(n.states.ready);
+          offered.add(n.states.harvested);
+        }
+      }
+    }
+  }
+  // a piece's other facings are offered too (R turns it through them)
+  const turned = (f: string) => FACINGS.some((d) => offered.has(withFacing(f.replace(/_(down|up|left|right)_/, `_${d}_`), d)) || offered.has(f.replace(/_(down|up|left|right)(_|$)/, `_${d}$2`)));
+  const drawn = new Set([...GROUPS.flatMap((g) => g.sheets), ...MADE_FROM]);
+  const gaps: string[] = [];
+  for (const s of assets.sheets) {
+    if (NOT_PIECES[s.name]) continue;
+    if (!drawn.has(s.name)) {
+      gaps.push(`sheet "${s.name}" isn't in the pieces inventory (palette.ts: a tab in GROUPS, or NOT_PIECES)`);
+      continue;
+    }
+    const missing = s.frames.filter((f) => !offered.has(f) && !EXCUSED.some((e) => e.test.test(f)) && !turned(f));
+    if (missing.length) gaps.push(`${s.name}: not in the picker: ${missing.slice(0, 8).join(', ')}${missing.length > 8 ? ` and ${missing.length - 8} more` : ''}`);
+  }
+  return gaps;
 }
 
 export function buildPalette(assets: Assets, content: Content): Category[] {
@@ -184,7 +260,7 @@ export function buildPalette(assets: Assets, content: Content): Category[] {
       return { name: who, prop: { sprite: f, x: 0, y: 0, collider: 'npc', behavior: { type: 'talk', who: name, line: 'Hello there!' } } };
     }),
   });
-  // wild plants to pick (from gamedata), with their behavior attached
-  out.push({ name: 'Forage', items: foragePieces(content) });
+  // wild plants to pick (from gamedata), with their behavior attached, with the rest of nature
+  out.find((c) => c.name === 'Nature')?.items.push(...foragePieces(content));
   return out;
 }

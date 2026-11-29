@@ -42,7 +42,7 @@ import { unwrapWalls, wallNear, wrapWalls } from '../world/room';
 import { drawSlot } from '../ui/items';
 import { Nav } from '../ui/screen';
 import { Menu, type MenuPage } from './menu';
-import { buildPalette, EXIT_ART, SPAWN_ART, pieceKey, variantsOf, type Category, type PaletteItem, type Variant } from './palette';
+import { buildPalette, EXIT_ART, inventoryGaps, SPAWN_ART, pieceKey, variantsOf, type Category, type PaletteItem, type Variant } from './palette';
 import { blankInterior, blankOutdoor, UNLINKED } from './templates';
 import { Customize, type Customization } from './customize';
 import { validate, type Issue } from './validate';
@@ -134,6 +134,8 @@ export class Editor {
   private searchSel = 0;
   /** The window for a custom shop's theme and look, while it's open. */
   private customizing: Customize | null = null;
+  /** Gaps in the pieces inventory (art no piece offers, sheets not accounted for), found at startup. */
+  private readonly gaps: string[];
   /** Each piece with variants (by its key, see pieceKey): its family's name and all its variants. */
   private readonly variants: Map<string, { name: string; variants: Variant[] }>;
   /** A stroke is under way: painting needs a fresh press (not a button still held from choosing a brush). */
@@ -161,6 +163,8 @@ export class Editor {
     this.palette = buildPalette(game.assets, game.content);
     this.itemIndex = this.palette.map(() => 0);
     this.variants = variantsOf(this.palette);
+    this.gaps = inventoryGaps(this.palette, game.assets, game.content);
+    if (this.gaps.length) console.error(`Pieces inventory gaps:\n${this.gaps.join('\n')}`);
     this.history = new History(game.layouts, this.unsaved);
     // maps made or changed and not yet saved, kept in the browser as you work (see drafts.ts)
     const drafts = restoreDrafts(game.layouts, this.unsaved, this.renamedFrom);
@@ -513,7 +517,7 @@ export class Editor {
     const q = plain(this.search);
     return this.palette.flatMap((c, cat) => c.items.map((item, index) => ({ cat, index, item })))
       .filter((r) => plain(r.item.name).includes(q) || plain(this.palette[r.cat].name) === q
-        || (r.item.variants ?? []).some((v) => plain(v.label).includes(q)));
+        || (r.item.variants ?? []).some((v) => plain(v.label).includes(q)) || (r.item.keywords ?? []).some((k) => plain(k).includes(q)));
   }
 
   /** Entries of the current tab (or the search's results): thumbnails and names (pieces, or ground brushes). */
@@ -1067,7 +1071,7 @@ export class Editor {
           if (q.behavior?.type !== 'custom_shop' || content.shopKind(String(q.sprite)) !== kind) continue;
           q.sprite = p.sprite;
           q.behavior = { ...q.behavior, themes: [...b.themes] };
-        } else if (c.apply && it.variants?.some((v) => v.key === key)) Object.assign(q, structuredClone(c.apply));
+        }
       }
     }
     if (b?.type === 'custom_shop') return this.changed(content.shop(content.customShop(b.id, b.themes, kind!)).name);
@@ -1509,6 +1513,8 @@ export class Editor {
       const l = layouts.get(map);
       return !!l && spawn in layoutSpawns(l);
     }, hung, { set, surfaces });
+    // art that's fallen out of the picker (see palette.ts: the pieces inventory)
+    this.issues.push(...this.gaps.map((text) => ({ text, rects: [] })));
     this.checkIn = -1;
   }
 
