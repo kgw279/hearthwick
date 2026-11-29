@@ -35,7 +35,7 @@ import { artRect, layoutSpawns, passageSpawn, placeProp, propFrames } from '../g
 import { drawText, measure } from '../ui/text';
 import { isHearth } from '../game/seating';
 import { isInn } from '../state/kitchen';
-import { formatLayout, GROUND_CHARS, type Layout, type PlacedProp } from '../world/layout';
+import { formatLayout, GROUND_CHARS, START_SPAWN, type Layout, type PlacedProp } from '../world/layout';
 import { CELL } from '../world/field';
 import { TileMap, TILE } from '../world/tilemap';
 import { unwrapWalls, wallNear, wrapWalls } from '../world/room';
@@ -364,6 +364,7 @@ export class Editor {
         this.setCursor(at.x, at.y);
         this.placing = { name, back: null };
         this.putSpot();
+        this.claimStart(name);
       },
     });
   }
@@ -389,6 +390,21 @@ export class Editor {
     return s.facing;
   }
 
+  /**
+   * A spawn's just been named "start" in this map: it's where a new game begins, so any other map's
+   * start spawn stops being one (it's removed).
+   */
+  private claimStart(name: string): void {
+    if (name !== START_SPAWN) return;
+    for (const m of this.game.layouts.values()) {
+      if (m === this.layout || !(START_SPAWN in m.spawns)) continue;
+      delete m.spawns[START_SPAWN];
+      this.unsaved.add(m.id);
+      this.game.forgetScene(m.id);
+      this.say(`A new game now starts here (the start in ${m.id} is gone)`);
+    }
+  }
+
   /** Rename a spawn, and every exit and door in any map that brings you to it. */
   private renameSpawn(from: string, to: string): void {
     const l = this.layout;
@@ -406,6 +422,7 @@ export class Editor {
       }
     }
     this.changed(`Spawn ${from} is now ${to}`);
+    this.claimStart(to);
   }
 
   private deleteSpawn(name: string): void {

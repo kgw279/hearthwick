@@ -264,6 +264,9 @@ export function formatLayout(l: Layout): string {
   return out.join('\n') + '\n';
 }
 
+/** Where a new game begins: the spawn named this, in whichever map has it (the editor keeps it to one). */
+export const START_SPAWN = 'start';
+
 /** Every layout shipped with the game (src/maps/*.json), checked at startup. */
 export function loadLayouts(): Map<string, Layout> {
   const files = import.meta.glob<Layout>('../maps/*.json', { eager: true, import: 'default' });

@@ -15,7 +15,7 @@ import { drawText, measure } from '../ui/text';
 import { hint } from '../ui/buttons';
 import { RoomMap } from '../world/room';
 import { DialogBox, drawPrompt, Emotes, FloatTexts } from '../ui/widgets';
-import { loadLayouts, type Layout } from '../world/layout';
+import { loadLayouts, START_SPAWN, type Layout } from '../world/layout';
 import { artRect, buildScene, layoutSpawns, propFrames, titleOf, type SceneHooks } from './build';
 import { Content } from './data';
 import { Editor } from '../editor/editor';
@@ -54,8 +54,6 @@ import { Player } from './player';
 
 const GUEST_SPEED = 18; // px per second guests walk at: an unhurried amble
 const FADE = 0.22; // seconds for each half of a scene transition
-/** Where a new game begins: just outside the inn's door. */
-const START = { map: 'hearthwick_inn', spawn: 'start' };
 
 interface Transition { phase: 'out' | 'in'; t: number; to: string; spawn: string }
 
@@ -199,8 +197,10 @@ export class Game {
     this.cookbook = new Cookbook(this.content);
     this.washing = new Washing(this.content);
     this.editor = new Editor(this);
-    // (a map being edited may have lost its start spawn: then its middle)
-    this.enter(START.map, START.spawn in this.getScene(START.map).spawns ? START.spawn : undefined);
+    // the opening scene: the map with the start spawn (none, while maps are being made: the first map's middle)
+    const opening = [...this.layouts.values()].find((l) => START_SPAWN in l.spawns);
+    if (opening) this.enter(opening.id, START_SPAWN);
+    else this.enter([...this.layouts.keys()].sort()[0]);
   }
 
   /** The reputation meter, under the purse: the level, and the meter filling towards the next. */
