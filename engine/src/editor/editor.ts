@@ -42,7 +42,7 @@ import { unwrapWalls, wallNear, wrapWalls } from '../world/room';
 import { drawSlot } from '../ui/items';
 import { Nav } from '../ui/screen';
 import { Menu, type MenuPage } from './menu';
-import { buildPalette, EXIT_ART, pieceKey, variantsOf, type Category, type PaletteItem, type Variant } from './palette';
+import { buildPalette, EXIT_ART, SPAWN_ART, pieceKey, variantsOf, type Category, type PaletteItem, type Variant } from './palette';
 import { blankInterior, blankOutdoor, UNLINKED } from './templates';
 import { Customize, type Customization } from './customize';
 import { validate, type Issue } from './validate';
@@ -184,14 +184,28 @@ export class Editor {
     this.kept = keepDrafts(this.game.layouts, this.unsaved, this.renamedFrom, this.kept);
   }
 
-  // ------------------------------------------------------------------ exits
+  // ------------------------------------------------------------------ exits and spawns
+  // A spawn is a place you arrive in a map (by an exit or door, or at the start), placed with the spawn
+  // piece. An exit is an area painted with the exit piece; it always leads to a spawn: you choose the
+  // map, then the spawn there (or place a new one).
 
   /** Where an exit being painted started (the cursor when the button went down). */
   private exitDrag: { x: number; y: number } | null = null;
 
+  /** The art of the piece in hand (not one being moved), if any. */
+  private get inHand(): string | undefined {
+    if (this.tool !== 'props' || this.held) return undefined;
+    return String(this.palette[this.cat].items[this.itemIndex[this.cat]]?.prop.sprite);
+  }
+
   /** Whether the piece in hand is the exit (painted as an area, not placed). */
   private get exitInHand(): boolean {
-    return this.tool === 'props' && !this.held && this.palette[this.cat].items[this.itemIndex[this.cat]]?.prop.sprite === EXIT_ART;
+    return this.inHand === EXIT_ART;
+  }
+
+  /** Whether the piece in hand is the spawn (a place to arrive). */
+  private get spawnInHand(): boolean {
+    return this.inHand === SPAWN_ART;
   }
 
   /** The exit painted so far: whole 16px cells from where it started to the cursor. */
@@ -231,7 +245,7 @@ export class Editor {
       items: [
         ...(['outdoor', 'interior'] as const).map((kind) => ({
           label: `New ${kind} map...`,
-          note: 'name it, then build it',
+          note: 'name it, then place its spawn',
           run: () => this.menu.ask({
             title: `Name the new ${kind} map`, value: '', allowed: /[a-z0-9_]/,
             done: (id) => {
@@ -239,73 +253,81 @@ export class Editor {
               this.history.record();
               this.game.layouts.set(id, kind === 'interior' ? blankInterior(id) : blankOutdoor(id));
               this.unsaved.add(id);
-              this.makeExit(area, id);
-              this.openMap(id);
-              this.selectTab(0);
-              this.say(`New map ${id}: its way back is yours to paint (the exit piece)`);
+              // there: build it, starting with where the exit brings you (you stay in the new map)
+              this.placeSpot(id, `from_${here}`, { stay: true, done: (n) => this.makeExit(here, area, id, n) });
             },
           }),
         })),
         ...maps.map((id) => ({
           label: id,
           note: (this.unsaved.has(id) ? 'draft  ' : '') + (this.game.layouts.get(id)!.ground.type === 'room' ? 'interior' : 'outdoor'),
-          run: () => {
-            this.history.record();
-            this.makeExit(area, id);
-          },
+          run: () => this.arriveMenu(area, id),
         })),
       ],
     };
   }
 
-  /** Make the area an exit to map `to` (see exits.ts), both maps marked changed. */
-  private makeExit(area: Rect, to: string): void {
-    const there = this.game.layouts.get(to)!;
-    linkExit(this.layout, there, area);
-    this.unsaved.add(to);
-    this.game.forgetScene(to);
-    this.changed(`Exit to ${to}`);
+  /** Which spawn in map `to` an exit (at `area` here) brings you to: one it has, or a new one placed there. */
+  private arriveMenu(area: Rect, to: string): MenuPage {
+    const here = this.layout.id;
+    const { assets, content } = this.game;
+    const spawns = Object.keys(layoutSpawns(this.game.layouts.get(to)!, assets, content));
+    return {
+      title: `Arrive in ${to} at`,
+      items: [
+        {
+          label: `New spawn in ${to}...`, note: 'place it there',
+          run: () => this.placeSpot(to, this.freeSpawn(to, `from_${here}`), { done: (n) => this.makeExit(here, area, to, n) }),
+        },
+        ...spawns.map((n) => ({ label: n, run: () => this.makeExit(here, area, to, n) })),
+      ],
+    };
   }
 
-  // ------------------------------------------------------------------ arrival spots
+  /** Make the area of map `from` an exit to spawn `spawn` of map `to` (an exit already there is replaced). */
+  private makeExit(from: string, area: Rect, to: string, spawn: string): void {
+    this.history.record();
+    linkExit(this.game.layouts.get(from)!, area, to, spawn);
+    this.unsaved.add(from);
+    this.game.forgetScene(from);
+    if (from === this.layout.id) this.changed(`Exit to ${to} (${spawn})`);
+    else this.say(`Exit from ${from} leads here (${spawn})`);
+  }
+
+  private deleteExit(i: number): void {
+    this.history.record();
+    const [e] = this.layout.exits.splice(i, 1);
+    this.changed(`Exit to ${e.to} removed`);
+  }
 
   /**
-   * Placing a spawn: where the player arrives in a map (by an exit or door, or at the start). The next
-   * click (A) puts it at the cursor (by its feet), facing away from the exit it belongs to; B / Esc
-   * leaves it where it was. Placing one in another map goes there, then comes back here after.
+   * Placing a spawn: the next click (A) puts it at the cursor (its feet, in 8px steps); B / Esc / right
+   * click leave it as it was. One in another map: go there to place it, then come back here (unless
+   * `stay`); `done` follows once it's placed.
    */
-  private placing: { name: string; from: Rect | null; back: { map: string; x: number; y: number } | null } | null = null;
+  private placing: { name: string; back: { map: string; x: number; y: number } | null; done?: (name: string) => void } | null = null;
 
-  private placeSpot(map: string, name: string): void {
+  private placeSpot(map: string, name: string, o: { stay?: boolean; done?: (name: string) => void } = {}): void {
     const here = this.layout.id;
-    const back = map === here ? null : { map: here, x: this.cursor.x, y: this.cursor.y };
-    if (back) this.openMap(map);
-    const l = this.layout;
-    // the exit it belongs to: the one leading to where you came from ("from_<map>")
-    const fromMap = name.startsWith('from_') ? name.slice(5) : null;
-    const ex = fromMap ? l.exits.find((e) => e.to === fromMap) : undefined;
-    this.placing = { name, from: ex ? exitArea(ex) : null, back };
-    const s = l.spawns[name];
+    const back = map === here || o.stay ? null : { map: here, x: this.cursor.x, y: this.cursor.y };
+    if (map !== here) this.openMap(map);
+    this.placing = { name, back, done: o.done };
+    const s = this.layout.spawns[name];
     if (s) this.setCursor(s.x * TILE + TILE / 2, s.y * TILE + TILE / 2);
-    this.say(`Click where you arrive (${name}); Esc keeps it as it is`);
+    this.say(`Click to place spawn ${name}; Esc leaves it`);
   }
 
-  /** The spot's put down at the cursor (snapped to 8px), facing away from its exit (or as it faced). */
+  /** The spawn's put down at the cursor (snapped to 8px), keeping which way it faced. */
   private putSpot(): void {
     const p = this.placing!;
     this.placing = null;
     const l = this.layout;
     const fx = Math.round(this.cursor.x / 8) * 8;
     const fy = Math.round(this.cursor.y / 8) * 8;
-    let facing = l.spawns[p.name]?.facing ?? 'down';
-    if (p.from) {
-      const dx = fx - (p.from.x + p.from.w / 2);
-      const dy = fy - (p.from.y + p.from.h / 2);
-      facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy < 0 ? 'up' : 'down';
-    }
     this.history.record();
-    l.spawns[p.name] = { x: (fx - TILE / 2) / TILE, y: (fy - TILE / 2) / TILE, facing };
-    this.changed(`${p.name} moved`);
+    l.spawns[p.name] = { x: (fx - TILE / 2) / TILE, y: (fy - TILE / 2) / TILE, facing: l.spawns[p.name]?.facing ?? 'down' };
+    this.changed(`Spawn ${p.name} placed`);
+    p.done?.(p.name);
     if (p.back) {
       this.openMap(p.back.map);
       this.setCursor(p.back.x, p.back.y);
@@ -321,22 +343,75 @@ export class Editor {
     }
   }
 
+  /** A spawn name not yet used in map `map`: `base`, or `base_2`, `base_3`... */
+  private freeSpawn(map: string, base: string): string {
+    const l = this.game.layouts.get(map)!;
+    if (!l.spawns[base]) return base;
+    let i = 2;
+    while (l.spawns[`${base}_${i}`]) i++;
+    return `${base}_${i}`;
+  }
+
+  /** The spawn piece placed: name it (a spawn there already: move it instead). */
+  private newSpawn(): void {
+    const on = this.spawnAtCursor();
+    if (on) return this.placeSpot(this.layout.id, on);
+    const at = { x: this.cursor.x, y: this.cursor.y };
+    this.menu.ask({
+      title: 'Name the spawn', value: this.freeSpawn(this.layout.id, 'spawn'), allowed: /[a-z0-9_]/,
+      done: (name) => {
+        if (this.layout.spawns[name]) return this.say(`There is already a spawn called ${name}`);
+        this.setCursor(at.x, at.y);
+        this.placing = { name, back: null };
+        this.putSpot();
+      },
+    });
+  }
+
   /** The spawn of this map under the cursor (by its feet), or null. */
   private spawnAtCursor(): string | null {
     const { x, y } = this.cursor;
     for (const [name, s] of Object.entries(this.layout.spawns)) {
       const fx = s.x * TILE + TILE / 2;
       const fy = s.y * TILE + TILE / 2;
-      if (Math.abs(x - fx) <= 8 && Math.abs(y - fy) <= 8) return name;
+      if (Math.abs(x - fx) <= 10 && Math.abs(y - fy) <= 12) return name;
     }
     return null;
   }
 
-  private deleteExit(i: number): void {
+  /** Turn a spawn to the next facing (clockwise, or back with d < 0); returns its facing. */
+  private turnSpawn(name: string, d: number): string {
+    const order = ['down', 'left', 'up', 'right'] as const;
+    const s = this.layout.spawns[name];
     this.history.record();
-    const [e] = this.layout.exits.splice(i, 1);
-    delete this.layout.spawns[`from_${e.to}`];
-    this.changed(`Exit to ${e.to} removed`);
+    s.facing = order[(order.indexOf(s.facing) + (d < 0 ? 3 : 1)) % 4];
+    this.changed();
+    return s.facing;
+  }
+
+  /** Rename a spawn, and every exit and door in any map that brings you to it. */
+  private renameSpawn(from: string, to: string): void {
+    const l = this.layout;
+    if (l.spawns[to]) return this.say(`There is already a spawn called ${to}`);
+    this.history.record();
+    l.spawns[to] = l.spawns[from];
+    delete l.spawns[from];
+    for (const m of this.game.layouts.values()) {
+      let touched = false;
+      for (const e of m.exits) if (e.to === l.id && e.spawn === from) (e.spawn = to), (touched = true);
+      for (const p of m.props) if (p.behavior?.type === 'enter' && p.behavior.to === l.id && p.behavior.spawn === from) (p.behavior.spawn = to), (touched = true);
+      if (touched && m !== l) {
+        this.unsaved.add(m.id);
+        this.game.forgetScene(m.id);
+      }
+    }
+    this.changed(`Spawn ${from} is now ${to}`);
+  }
+
+  private deleteSpawn(name: string): void {
+    this.history.record();
+    delete this.layout.spawns[name];
+    this.changed(`Spawn ${name} removed (exits to it lead nowhere now)`);
   }
 
   toggle(): void {
@@ -819,6 +894,7 @@ export class Editor {
       this.exitDrag = { x: this.cursor.x, y: this.cursor.y }; // painted to size: finished on letting go
       return;
     }
+    if (this.spawnInHand) return this.newSpawn();
     this.coverCursor();
     if (this.held) {
       this.layout.props.splice(this.held.from, 0, this.ghost());
@@ -858,6 +934,11 @@ export class Editor {
     if (this.exitInHand) {
       const e = this.exitAtCursor();
       if (e >= 0) this.deleteExit(e);
+      return;
+    }
+    if (this.spawnInHand) {
+      const sp = this.spawnAtCursor();
+      if (sp) this.deleteSpawn(sp);
       return;
     }
     if (this.held) {
@@ -1042,6 +1123,11 @@ export class Editor {
       return;
     }
     const hit = this.propAtCursor();
+    const sp = this.spawnAtCursor();
+    if (sp && hit < 0) {
+      if (record) this.turnSpawn(sp, deg); // a spawn turns to face the next way round
+      return;
+    }
     if (hit >= 0) {
       const p = this.layout.props[hit];
       const trial = structuredClone(p);
@@ -1450,18 +1536,25 @@ export class Editor {
         { label: 'Redo', disabled: !this.history.canRedo, run: () => this.redo() },
         { label: 'Snap', note: snapName(this.snap), run: () => void this.cycleSnap(), cycle: (d) => this.cycleSnap(d) },
         { label: 'Brush size', note: `${this.brushCells}x${this.brushCells}`, run: () => void this.cycleBrush(), cycle: (d) => this.cycleBrush(d) },
-        ...(this.spawnAtCursor() ? [{
-          label: 'Move spawn...', note: this.spawnAtCursor()!, run: () => this.placeSpot(this.layout.id, this.spawnAtCursor()!),
-        }] : []),
+        ...(this.spawnAtCursor() ? (() => {
+          const name = this.spawnAtCursor()!;
+          return [
+            { label: 'Move spawn...', note: name, run: () => this.placeSpot(this.layout.id, name) },
+            { label: 'Spawn faces', note: this.layout.spawns[name].facing, run: () => void this.turnSpawn(name, 1), cycle: (d: number) => this.turnSpawn(name, d) },
+            {
+              label: 'Rename spawn...', note: name,
+              run: () => this.menu.ask({ title: `Rename spawn ${name} to`, value: name, allowed: /[a-z0-9_]/, done: (n) => this.renameSpawn(name, n) }),
+            },
+            { label: 'Delete spawn', note: name, run: () => this.deleteSpawn(name) },
+          ];
+        })() : []),
         ...(this.exitAtCursor() >= 0 ? (() => {
           const i = this.exitAtCursor();
           const e = this.layout.exits[i];
-          const here = this.layout.id;
+          const area = exitArea(e);
           return [
-            { label: 'Exit leads to...', note: e.to, run: () => this.exitMenu(exitArea(e)) },
-            // the area is the way in from there too: where you arrive here, and where you arrive there
-            { label: 'Entrance: arrive here at...', note: `from ${e.to}`, run: () => this.placeSpot(here, `from_${e.to}`) },
-            { label: `Exit: arrive in ${e.to} at...`, note: e.spawn, run: () => this.placeSpot(e.to, e.spawn) },
+            { label: 'Exit leads to...', note: e.to, run: () => this.exitMenu(area) },
+            { label: `Exit: arrive in ${e.to} at...`, note: e.spawn, run: () => this.arriveMenu(area, e.to) },
             { label: 'Delete exit', note: `to ${e.to}`, run: () => this.deleteExit(i) },
           ];
         })() : []),
@@ -1842,7 +1935,11 @@ export class Editor {
     ctx.globalAlpha = 0.35;
     for (const ex of scene.exits) r.rect(ex.area.x - cx, ex.area.y - cy, ex.area.w, ex.area.h, '#fbf236', true);
     ctx.globalAlpha = 1;
-    for (const s of Object.values(scene.spawns)) r.rect(s.x + 10 - cx, s.y + 22 - cy, 12, 6, '#6abe30');
+    // spawns: the player, faintly, standing there the way they'll face
+    for (const s of Object.values(scene.spawns)) {
+      r.sprite(`kid_${s.facing}_idle`, s.x - cx, s.y - cy, 0.45);
+      r.rect(s.x + 10 - cx, s.y + 22 - cy, 12, 6, '#6abe30');
+    }
     // the player's own collision box (what has to fit between pieces and walls), filled so it stands out
     const feet = this.game.player.feet();
     ctx.globalAlpha = 0.6;
@@ -1863,11 +1960,12 @@ export class Editor {
       r.rect(x - cx, y - cy, size * n, size * n, '#ffffff');
       return;
     }
-    if (this.placing) {
-      // an arrival spot being placed: the player standing there (feet at the cursor, 8px steps)
+    if (this.placing || (this.spawnInHand && !this.spawnAtCursor())) {
+      // a spawn being placed: the player standing there (feet at the cursor, 8px steps)
       const fx = Math.round(this.cursor.x / 8) * 8;
       const fy = Math.round(this.cursor.y / 8) * 8;
-      r.sprite('kid_down_idle', fx - 16 - cx, fy - 25 - cy, 0.7);
+      const facing = (this.placing && this.layout.spawns[this.placing.name]?.facing) || 'down';
+      r.sprite(`kid_${facing}_idle`, fx - 16 - cx, fy - 25 - cy, 0.7);
       r.rect(fx - 6 - cx, fy - 3 - cy, 12, 6, '#6abe30');
       return;
     }

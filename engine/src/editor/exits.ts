@@ -1,8 +1,6 @@
 /**
- * Exits painted in the editor: an area of a map that takes you to another map. Painting one and
- * choosing where it leads links the two: you arrive in the other map from its own exit back to here
- * if it has one (else where it starts), and coming back from there, you arrive here just inside this
- * exit. Arrival spawns are named "from_<map you came from>", as everywhere.
+ * Exits painted in the editor: an area of a map that takes you to a spawn (a place to arrive) in
+ * another map, chosen in the editor.
  */
 import type { Rect } from '../core/geom';
 import type { Facing } from '../world/scene';
@@ -48,26 +46,16 @@ function arrival(area: Rect, l: Layout): { spawn: LayoutSpawn; dir?: Facing } {
 }
 
 /**
- * Make the area of `here` an exit to `there`, both ways' arrivals set (see the top). An exit already
- * covering the same area is replaced. Returns the exit.
+ * Make the area of `here` an exit to spawn `spawn` of map `to` (it leads off the edge it's nearest, if
+ * it's at one). An exit already covering the same area is replaced. Returns the exit.
  */
-export function linkExit(here: Layout, there: Layout, area: Rect): LayoutExit {
+export function linkExit(here: Layout, area: Rect, to: string, spawn: string): LayoutExit {
   here.exits = here.exits.filter((e) => {
     const a = exitArea(e);
     return !(a.x === area.x && a.y === area.y && a.w === area.w && a.h === area.h);
   });
-  const out = arrival(area, here);
-  const exit: LayoutExit = { area, to: there.id, spawn: `from_${here.id}`, ...(out.dir ? { dir: out.dir } : {}) };
+  const { dir } = arrival(area, here);
+  const exit: LayoutExit = { area, to, spawn, ...(dir ? { dir } : {}) };
   here.exits.push(exit);
-  // coming back from there, you arrive just inside this exit
-  here.spawns[`from_${there.id}`] = out.spawn;
-  // going there, you arrive inside its exit back here, if it has one; else where it starts
-  const back = there.exits.find((e) => e.to === here.id);
-  if (back) there.spawns[`from_${here.id}`] = arrival(exitArea(back), there).spawn;
-  else if (!there.spawns[`from_${here.id}`]) {
-    const first = Object.values(there.spawns)[0];
-    const { w, h } = mapPixels(there);
-    there.spawns[`from_${here.id}`] = first ? { ...first } : { x: Math.floor(w / TILE / 2), y: Math.floor(h / TILE / 2), facing: 'down' };
-  }
   return exit;
 }

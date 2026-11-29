@@ -645,10 +645,23 @@ def exit_marker():
     return s
 
 
+def spawn_marker():
+    """The editor's spawn piece (where you arrive in a map; not seen in play): a green ring, an arrow in."""
+    import math
+    s = Sprite()
+    for a in range(48):
+        t = a / 48 * 2 * math.pi
+        if a % 4 < 3: s.set(int(round(16 + 11 * math.cos(t))), int(round(16 + 11 * math.sin(t))), 'G')
+    for y in range(9, 21): s.rect(15, y, 16, y, 'G')
+    for k in range(5): s.rect(11 + k, 18 + k, 20 - k, 18 + k, 'G')
+    s.outline()
+    return s
+
+
 PROPS = [
     ('house_red', lambda: house('red')), ('house_blue', lambda: house('blue')), ('house_green', lambda: house('green')),
     ('tree', tree), ('bush', bush), ('barrel', barrel), ('crate', crate), ('fence', fence), ('fence_end_l', fence_end_l), ('fence_end_r', fence_end_r), ('fence_v', fence_v),
-    ('lamppost', lamppost), ('signpost', signpost), ('exit_marker', exit_marker),
+    ('lamppost', lamppost), ('signpost', signpost), ('exit_marker', exit_marker), ('spawn_marker', spawn_marker),
 ]
 
 

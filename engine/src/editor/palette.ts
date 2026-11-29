@@ -9,6 +9,8 @@ import { CONTAINERS } from '../world/containers';
 
 /** The exit piece's art: an exit is painted to size and leads to another map (not seen in play). */
 export const EXIT_ART = 'exit_marker';
+/** The spawn piece's art: a place you arrive in a map (where exits and doors bring you; not seen in play). */
+export const SPAWN_ART = 'spawn_marker';
 
 /**
  * One of the ways a piece can be: what it shows ("carrots", "blueberries", "blue"), what it changes on
@@ -152,7 +154,7 @@ export function buildPalette(assets: Assets, content: Content): Category[] {
       }
       for (const f of s.frames) {
         if (inAnim.has(f) && !(g.living && f.endsWith('_idle'))) continue;
-        if (RETIRED.test(f) || isShopLook(f) || f === EXIT_ART) continue;
+        if (RETIRED.test(f) || isShopLook(f) || f === EXIT_ART || f === SPAWN_ART) continue;
         items.push({ name: f, prop: { ...g.template, ...place(f), ...(name === 'animals' ? { behavior: { type: 'pet' as const } } : {}), sprite: f, x: 0, y: 0 } });
       }
     }
@@ -169,6 +171,7 @@ export function buildPalette(assets: Assets, content: Content): Category[] {
   const [stall, shop, counter] = shopPieces(content);
   out.find((c) => c.name === 'Town')?.items.push(
     { name: 'exit', prop: { sprite: EXIT_ART, x: 0, y: 0, collider: null } }, // painted to size: see the editor
+    { name: 'spawn', prop: { sprite: SPAWN_ART, x: 0, y: 0, collider: null } }, // where exits bring you: see the editor
     { name: 'well', prop: { sprite: 'water_well_ready', x: 0, y: 0, collider: 'well', behavior: { type: 'draw_water' } } }, stall, shop);
   out.find((c) => c.name === 'Furniture')?.items.push(counter);
   // people to talk to: each character and guest, standing (their line is set in the map file)
