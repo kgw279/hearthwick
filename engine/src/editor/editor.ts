@@ -267,6 +267,71 @@ export class Editor {
     this.changed(`Exit to ${to}`);
   }
 
+  // ------------------------------------------------------------------ arrival spots
+
+  /**
+   * Placing a spawn: where the player arrives in a map (by an exit or door, or at the start). The next
+   * click (A) puts it at the cursor (by its feet), facing away from the exit it belongs to; B / Esc
+   * leaves it where it was. Placing one in another map goes there, then comes back here after.
+   */
+  private placing: { name: string; from: Rect | null; back: { map: string; x: number; y: number } | null } | null = null;
+
+  private placeSpot(map: string, name: string): void {
+    const here = this.layout.id;
+    const back = map === here ? null : { map: here, x: this.cursor.x, y: this.cursor.y };
+    if (back) this.openMap(map);
+    const l = this.layout;
+    // the exit it belongs to: the one leading to where you came from ("from_<map>")
+    const fromMap = name.startsWith('from_') ? name.slice(5) : null;
+    const ex = fromMap ? l.exits.find((e) => e.to === fromMap) : undefined;
+    this.placing = { name, from: ex ? exitArea(ex) : null, back };
+    const s = l.spawns[name];
+    if (s) this.setCursor(s.x * TILE + TILE / 2, s.y * TILE + TILE / 2);
+    this.say(`Click where you arrive (${name}); Esc keeps it as it is`);
+  }
+
+  /** The spot's put down at the cursor (snapped to 8px), facing away from its exit (or as it faced). */
+  private putSpot(): void {
+    const p = this.placing!;
+    this.placing = null;
+    const l = this.layout;
+    const fx = Math.round(this.cursor.x / 8) * 8;
+    const fy = Math.round(this.cursor.y / 8) * 8;
+    let facing = l.spawns[p.name]?.facing ?? 'down';
+    if (p.from) {
+      const dx = fx - (p.from.x + p.from.w / 2);
+      const dy = fy - (p.from.y + p.from.h / 2);
+      facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy < 0 ? 'up' : 'down';
+    }
+    this.history.record();
+    l.spawns[p.name] = { x: (fx - TILE / 2) / TILE, y: (fy - TILE / 2) / TILE, facing };
+    this.changed(`${p.name} moved`);
+    if (p.back) {
+      this.openMap(p.back.map);
+      this.setCursor(p.back.x, p.back.y);
+    }
+  }
+
+  private cancelSpot(): void {
+    const back = this.placing?.back;
+    this.placing = null;
+    if (back) {
+      this.openMap(back.map);
+      this.setCursor(back.x, back.y);
+    }
+  }
+
+  /** The spawn of this map under the cursor (by its feet), or null. */
+  private spawnAtCursor(): string | null {
+    const { x, y } = this.cursor;
+    for (const [name, s] of Object.entries(this.layout.spawns)) {
+      const fx = s.x * TILE + TILE / 2;
+      const fy = s.y * TILE + TILE / 2;
+      if (Math.abs(x - fx) <= 8 && Math.abs(y - fy) <= 8) return name;
+    }
+    return null;
+  }
+
   private deleteExit(i: number): void {
     this.history.record();
     const [e] = this.layout.exits.splice(i, 1);
@@ -503,6 +568,7 @@ export class Editor {
     } else if (input.pressed('menu')) {
       this.togglePicker();
     }
+    if (this.placing && input.pressed('back')) return this.cancelSpot(); // placing an arrival spot: leave it be
     if ((pad && input.pressed('menu')) || (!pad && input.pressed('back') && !this.held)) {
       this.cancelHeld();
       this.menu.show(this.mainMenu());
@@ -510,7 +576,9 @@ export class Editor {
     }
     if (input.pressed('back') && this.held) this.cancelHeld();
 
-    if (pad) {
+    if (pad && this.placing) {
+      if (input.pressed('interact')) this.putSpot();
+    } else if (pad) {
       if (this.tool === 'ground') {
         if (!input.down('interact') && !input.down('cook')) this.stroking = false;
         if (input.pressed('interact') || input.pressed('cook')) this.startStroke();
@@ -746,6 +814,7 @@ export class Editor {
   }
 
   private primary(): void {
+    if (this.placing) return this.putSpot();
     if (this.exitInHand) {
       this.exitDrag = { x: this.cursor.x, y: this.cursor.y }; // painted to size: finished on letting go
       return;
@@ -1381,11 +1450,18 @@ export class Editor {
         { label: 'Redo', disabled: !this.history.canRedo, run: () => this.redo() },
         { label: 'Snap', note: snapName(this.snap), run: () => void this.cycleSnap(), cycle: (d) => this.cycleSnap(d) },
         { label: 'Brush size', note: `${this.brushCells}x${this.brushCells}`, run: () => void this.cycleBrush(), cycle: (d) => this.cycleBrush(d) },
+        ...(this.spawnAtCursor() ? [{
+          label: 'Move spawn...', note: this.spawnAtCursor()!, run: () => this.placeSpot(this.layout.id, this.spawnAtCursor()!),
+        }] : []),
         ...(this.exitAtCursor() >= 0 ? (() => {
           const i = this.exitAtCursor();
           const e = this.layout.exits[i];
+          const here = this.layout.id;
           return [
             { label: 'Exit leads to...', note: e.to, run: () => this.exitMenu(exitArea(e)) },
+            // the area is the way in from there too: where you arrive here, and where you arrive there
+            { label: 'Entrance: arrive here at...', note: `from ${e.to}`, run: () => this.placeSpot(here, `from_${e.to}`) },
+            { label: `Exit: arrive in ${e.to} at...`, note: e.spawn, run: () => this.placeSpot(e.to, e.spawn) },
             { label: 'Delete exit', note: `to ${e.to}`, run: () => this.deleteExit(i) },
           ];
         })() : []),
@@ -1632,13 +1708,15 @@ export class Editor {
       if (this.overUi(this.mouse)) return;
       follow(this.mouse);
       if (e.button === 2) {
-        if (this.tool === 'props') this.remove();
+        if (this.placing) this.cancelSpot();
+        else if (this.tool === 'props') this.remove();
         else {
           this.startStroke();
           this.paint(true);
         }
       } else if (e.button === 0) {
-        if (this.tool === 'ground') {
+        if (this.placing) this.putSpot();
+        else if (this.tool === 'ground') {
           this.startStroke();
           this.paint();
         } else this.primary();
@@ -1783,6 +1861,14 @@ export class Editor {
       const x = (Math.floor(this.cursor.x / size) + lo) * size;
       const y = (Math.floor(this.cursor.y / size) + lo) * size;
       r.rect(x - cx, y - cy, size * n, size * n, '#ffffff');
+      return;
+    }
+    if (this.placing) {
+      // an arrival spot being placed: the player standing there (feet at the cursor, 8px steps)
+      const fx = Math.round(this.cursor.x / 8) * 8;
+      const fy = Math.round(this.cursor.y / 8) * 8;
+      r.sprite('kid_down_idle', fx - 16 - cx, fy - 25 - cy, 0.7);
+      r.rect(fx - 6 - cx, fy - 3 - cy, 12, 6, '#6abe30');
       return;
     }
     if (this.exitInHand) {
