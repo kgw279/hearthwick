@@ -107,7 +107,7 @@
       ".........................................................."
     ]
   },
-  "spawns": {"start": {"x": 12, "y": 7, "facing": "down"}},
+  "spawns": {},
   "exits": [],
   "props": [
     {"sprite": "market_stall_red_downright", "x": 331, "y": 195, "collider": "market_stall", "behavior": {"type": "custom_shop", "id": "hearthwick_town_square_shop_1", "themes": ["fish"]}},

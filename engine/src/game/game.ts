@@ -54,6 +54,8 @@ import { Player } from './player';
 
 const GUEST_SPEED = 18; // px per second guests walk at: an unhurried amble
 const FADE = 0.22; // seconds for each half of a scene transition
+/** Where a new game begins: just outside the inn's door. */
+const START = { map: 'hearthwick_inn', spawn: 'start' };
 
 interface Transition { phase: 'out' | 'in'; t: number; to: string; spawn: string }
 
@@ -197,7 +199,8 @@ export class Game {
     this.cookbook = new Cookbook(this.content);
     this.washing = new Washing(this.content);
     this.editor = new Editor(this);
-    this.enter('town', 'start');
+    // (a map being edited may have lost its start spawn: then its middle)
+    this.enter(START.map, START.spawn in this.getScene(START.map).spawns ? START.spawn : undefined);
   }
 
   /** The reputation meter, under the purse: the level, and the meter filling towards the next. */

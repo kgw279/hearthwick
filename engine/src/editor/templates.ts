@@ -1,7 +1,7 @@
 /**
  * Starting layouts for new maps: blank canvases, built out from there (both kinds grow as you build past
  * their edges). An interior is nothing at all yet: paint floor and it walls itself in. An outdoor map is
- * nothing yet either: paint ground and the map is what you paint. Each has a "start" spawn.
+ * nothing yet either: paint ground and the map is what you paint. Neither has a spawn yet: an exit or door leading there gives it one.
  */
 import type { Layout } from '../world/layout';
 
