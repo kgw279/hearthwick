@@ -208,14 +208,16 @@ export class Editor {
     return this.inHand === SPAWN_ART;
   }
 
-  /** The exit painted so far: whole 16px cells from where it started to the cursor. */
+  /** The exit painted so far, from where it started to the cursor (on the snap grid). */
   private exitRect(): Rect {
     const a = this.exitDrag ?? this.cursor;
     const b = this.cursor;
-    const x0 = Math.floor(Math.min(a.x, b.x) / CELL) * CELL;
-    const y0 = Math.floor(Math.min(a.y, b.y) / CELL) * CELL;
-    const x1 = (Math.floor(Math.max(a.x, b.x) / CELL) + 1) * CELL;
-    const y1 = (Math.floor(Math.max(a.y, b.y) / CELL) + 1) * CELL;
+    // whole cells of the snap step (free: exactly the pixels dragged over)
+    const k = this.snap === 'tile' ? TILE : this.snap;
+    const x0 = Math.floor(Math.min(a.x, b.x) / k) * k;
+    const y0 = Math.floor(Math.min(a.y, b.y) / k) * k;
+    const x1 = (Math.floor(Math.max(a.x, b.x) / k) + 1) * k;
+    const y1 = (Math.floor(Math.max(a.y, b.y) / k) + 1) * k;
     return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   }
 
@@ -300,7 +302,7 @@ export class Editor {
   }
 
   /**
-   * Placing a spawn: the next click (A) puts it at the cursor (its feet, in 8px steps); B / Esc / right
+   * Placing a spawn: the next click (A) puts it at the cursor (its feet, by the snap setting); B / Esc / right
    * click leave it as it was. One in another map: go there to place it, then come back here (unless
    * `stay`); `done` follows once it's placed.
    */
@@ -316,13 +318,19 @@ export class Editor {
     this.say(`Click to place spawn ${name}; Esc leaves it`);
   }
 
-  /** The spawn's put down at the cursor (snapped to 8px), keeping which way it faced. */
+  /** A point by the snap setting: free, exactly (whole pixels); a step, the nearest on its grid; tile, the tile's middle. */
+  private snapPoint(p: { x: number; y: number }): { x: number; y: number } {
+    if (this.snap === 'tile') return { x: Math.floor(p.x / TILE) * TILE + TILE / 2, y: Math.floor(p.y / TILE) * TILE + TILE / 2 };
+    const k = this.snap;
+    return { x: Math.round(p.x / k) * k, y: Math.round(p.y / k) * k };
+  }
+
+  /** The spawn's put down at the cursor (by the snap setting), keeping which way it faced. */
   private putSpot(): void {
     const p = this.placing!;
     this.placing = null;
     const l = this.layout;
-    const fx = Math.round(this.cursor.x / 8) * 8;
-    const fy = Math.round(this.cursor.y / 8) * 8;
+    const { x: fx, y: fy } = this.snapPoint(this.cursor);
     this.history.record();
     const was = l.spawns[p.name];
     l.spawns[p.name] = { x: (fx - TILE / 2) / TILE, y: (fy - TILE / 2) / TILE, facing: was?.facing ?? 'down', ...(was?.start ? { start: true as const } : {}) };
@@ -2006,9 +2014,8 @@ export class Editor {
       return;
     }
     if (this.placing || (this.spawnInHand && !this.spawnAtCursor())) {
-      // a spawn being placed: the player standing there (feet at the cursor, 8px steps)
-      const fx = Math.round(this.cursor.x / 8) * 8;
-      const fy = Math.round(this.cursor.y / 8) * 8;
+      // a spawn being placed: the player standing there (feet at the cursor, by the snap setting)
+      const { x: fx, y: fy } = this.snapPoint(this.cursor);
       const facing = (this.placing && this.layout.spawns[this.placing.name]?.facing) || 'down';
       r.sprite(`kid_${facing}_idle`, fx - 16 - cx, fy - 25 - cy, 0.7);
       r.rect(fx - 6 - cx, fy - 3 - cy, 12, 6, '#6abe30');
