@@ -29,9 +29,9 @@ export type Behavior =
   | { type: 'draw_water' }
   | { type: 'forage'; node: string }
   | { type: 'fish'; item: string }
-  /** Stairs or a door to another map: walking onto / into them goes there, arriving by that map's way back. */
-  | { type: 'stairs'; to: string }
-  | { type: 'door'; to: string }
+  /** Stairs or a door to another map: walking onto / into them goes there, arriving at its spawn `spawn`. */
+  | { type: 'stairs'; to: string; spawn: string }
+  | { type: 'door'; to: string; spawn: string }
   /** A container: `slots` of storage the player can put things in and take them out of, by its id. */
   | { type: 'storage'; id: string; slots: number; contents?: Array<{ item: string; count: number }> }
   /** Washes the dirty tableware the player carries. */
@@ -74,7 +74,8 @@ export interface PlacedProp {
 /** Outdoors, deck: an optional bridge-deck grid over rows ('b' planks, '.' none), the same size. */
 export type LayoutGround = { type: 'tiles'; rows: string[]; deck?: string[] } | { type: 'room'; rows: string[]; floor: string[] };
 
-export interface LayoutSpawn { x: number; y: number; facing: Facing }
+/** A place you arrive in a map (in 32px tiles, its feet in the middle of the tile). start: a new game begins here (one, in all the maps). */
+export interface LayoutSpawn { x: number; y: number; facing: Facing; start?: true }
 
 export type LayoutExit = ({ cell: [number, number] } | { area: Rect }) & { to: string; spawn: string; dir?: Facing };
 
@@ -128,7 +129,7 @@ const FACINGS = new Set(['down', 'up', 'left', 'right']);
 /** Each behavior's fields: s = non-empty string, n = whole number above 0, ss = non-empty list of strings; ? = may be left out. */
 const BEHAVIOR_FIELDS: Record<Behavior['type'], Record<string, 's' | 's?' | 'n' | 'ss' | 'contents?'>> = {
   talk: { who: 's', line: 's' }, read: { text: 's' }, enter: { to: 's', spawn: 's' }, shop: { shop: 's' }, market: { shop: 's' },
-  pet: {}, draw_water: {}, forage: { node: 's' }, fish: { item: 's' }, stairs: { to: 's' }, door: { to: 's' },
+  pet: {}, draw_water: {}, forage: { node: 's' }, fish: { item: 's' }, stairs: { to: 's', spawn: 's' }, door: { to: 's', spawn: 's' },
   storage: { id: 's', slots: 'n', contents: 'contents?' }, wash: {}, hearth: {}, custom_shop: { id: 's', themes: 'ss' }, plaque: { room: 's', name: 's?' },
 };
 const PROP_KEYS = new Set(['sprite', 'x', 'y', 'layer', 'rot', 'collider', 'depth', 'fps', 'sortOffset', 'use', 'behavior']);
@@ -175,6 +176,8 @@ export function checkLayout(l: Layout, file = l?.id ?? '?'): Layout {
     num(s.x, `spawns.${k}.x`);
     num(s.y, `spawns.${k}.y`);
     if (!FACINGS.has(s.facing)) fail(`spawns.${k}.facing`, 'must be down/up/left/right');
+    if (s.start !== undefined && s.start !== true) fail(`spawns.${k}.start`, 'must be true or left out');
+    for (const f of Object.keys(s)) if (!['x', 'y', 'facing', 'start'].includes(f)) fail(`spawns.${k}.${f}`, 'is not a spawn field');
   }
 
   if (!Array.isArray(l.exits)) fail('exits', 'must be a list');
@@ -263,9 +266,6 @@ export function formatLayout(l: Layout): string {
   out.push('}');
   return out.join('\n') + '\n';
 }
-
-/** Where a new game begins: the spawn named this, in whichever map has it (the editor keeps it to one). */
-export const START_SPAWN = 'start';
 
 /** Every layout shipped with the game (src/maps/*.json), checked at startup. */
 export function loadLayouts(): Map<string, Layout> {

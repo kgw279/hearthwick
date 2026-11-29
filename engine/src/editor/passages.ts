@@ -66,8 +66,8 @@ function spot(room: Layout, sprite: string): { x: number; y: number } | null {
   return null;
 }
 
-/** A passage of the given art placed in a room and linked to `to`, or null if the room has nowhere to put it. */
-export function passageIn(room: Layout, sprite: string, to: string, assets: Assets): PlacedProp | null {
+/** A passage of the given art placed in a room and linked to spawn `spawn` of map `to`, or null if the room has nowhere to put it. */
+export function passageIn(room: Layout, sprite: string, to: string, spawn: string, assets: Assets): PlacedProp | null {
   const at = spot(room, sprite);
   if (!at) return null;
   const b = assets.bounds(sprite);
@@ -75,18 +75,25 @@ export function passageIn(room: Layout, sprite: string, to: string, assets: Asse
   // x, y is the middle of the bottom of the art, which sits in its cell(s) as drawn
   return {
     sprite, x: at.x * 32 + b.x + Math.floor(b.w / 2), y: at.y * 32 + b.y + b.h,
-    layer: kind === 'door' ? 'wall' : 'floor', behavior: { type: kind, to },
+    layer: kind === 'door' ? 'wall' : 'floor', behavior: { type: kind, to, spawn },
   };
 }
 
-/** Make sure `room` has a way back to `from` for a passage of art `sprite`; returns what it did. */
-export function ensureWayBack(room: Layout, from: string, sprite: string, assets: Assets): 'had' | 'added' | 'no room' {
+/**
+ * Make sure `room` has a way back to `from` for a passage of art `sprite`, leading to spawn `spawn`
+ * there; returns it (the one it had, or one added), or null if there's no spot for one.
+ */
+export function ensureWayBack(room: Layout, from: string, sprite: string, spawn: string, assets: Assets): { prop: PlacedProp; added: boolean } | null {
   const kind = PASSAGES[sprite].kind;
-  if (room.props.some((p) => p.behavior?.type === kind && p.behavior.to === from)) return 'had';
-  const p = passageIn(room, PASSAGES[sprite].back, from, assets);
-  if (!p) return 'no room';
+  const had = room.props.find((p) => p.behavior?.type === kind && p.behavior.to === from);
+  if (had) {
+    had.behavior = { type: kind, to: from, spawn };
+    return { prop: had, added: false };
+  }
+  const p = passageIn(room, PASSAGES[sprite].back, from, spawn, assets);
+  if (!p) return null;
   room.props.push(p);
-  return 'added';
+  return { prop: p, added: true };
 }
 
 export function size(l: Layout): { w: number; h: number } {

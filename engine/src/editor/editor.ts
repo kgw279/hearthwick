@@ -31,11 +31,11 @@ import type { Action } from '../core/input';
 import type { Rect } from '../core/geom';
 import { VIEW_H, VIEW_W } from '../core/renderer';
 import type { Game } from '../game/game';
-import { artRect, layoutSpawns, passageSpawn, placeProp, propFrames } from '../game/build';
+import { artRect, layoutSpawns, passageLink, placeProp, propFrames, spawnFrom } from '../game/build';
 import { drawText, measure } from '../ui/text';
 import { isHearth } from '../game/seating';
 import { isInn } from '../state/kitchen';
-import { formatLayout, GROUND_CHARS, START_SPAWN, type Layout, type PlacedProp } from '../world/layout';
+import { formatLayout, GROUND_CHARS, type Layout, type PlacedProp } from '../world/layout';
 import { CELL } from '../world/field';
 import { TileMap, TILE } from '../world/tilemap';
 import { unwrapWalls, wallNear, wrapWalls } from '../world/room';
@@ -270,8 +270,7 @@ export class Editor {
   /** Which spawn in map `to` an exit (at `area` here) brings you to: one it has, or a new one placed there. */
   private arriveMenu(area: Rect, to: string): MenuPage {
     const here = this.layout.id;
-    const { assets, content } = this.game;
-    const spawns = Object.keys(layoutSpawns(this.game.layouts.get(to)!, assets, content));
+    const spawns = Object.keys(this.game.layouts.get(to)!.spawns);
     return {
       title: `Arrive in ${to} at`,
       items: [
@@ -305,7 +304,7 @@ export class Editor {
    * click leave it as it was. One in another map: go there to place it, then come back here (unless
    * `stay`); `done` follows once it's placed.
    */
-  private placing: { name: string; back: { map: string; x: number; y: number } | null; done?: (name: string) => void } | null = null;
+  private placing: { name: string; back: { map: string; x: number; y: number } | null; done?: (name: string) => void; drag?: boolean } | null = null;
 
   private placeSpot(map: string, name: string, o: { stay?: boolean; done?: (name: string) => void } = {}): void {
     const here = this.layout.id;
@@ -325,7 +324,8 @@ export class Editor {
     const fx = Math.round(this.cursor.x / 8) * 8;
     const fy = Math.round(this.cursor.y / 8) * 8;
     this.history.record();
-    l.spawns[p.name] = { x: (fx - TILE / 2) / TILE, y: (fy - TILE / 2) / TILE, facing: l.spawns[p.name]?.facing ?? 'down' };
+    const was = l.spawns[p.name];
+    l.spawns[p.name] = { x: (fx - TILE / 2) / TILE, y: (fy - TILE / 2) / TILE, facing: was?.facing ?? 'down', ...(was?.start ? { start: true as const } : {}) };
     this.changed(`Spawn ${p.name} placed`);
     p.done?.(p.name);
     if (p.back) {
@@ -364,7 +364,6 @@ export class Editor {
         this.setCursor(at.x, at.y);
         this.placing = { name, back: null };
         this.putSpot();
-        this.claimStart(name);
       },
     });
   }
@@ -390,19 +389,18 @@ export class Editor {
     return s.facing;
   }
 
-  /**
-   * A spawn's just been named "start" in this map: it's where a new game begins, so any other map's
-   * start spawn stops being one (it's removed).
-   */
-  private claimStart(name: string): void {
-    if (name !== START_SPAWN) return;
+  /** Make a spawn of this map the start (where a new game begins): the only one, in all the maps. */
+  private markStart(name: string): void {
+    this.history.record();
     for (const m of this.game.layouts.values()) {
-      if (m === this.layout || !(START_SPAWN in m.spawns)) continue;
-      delete m.spawns[START_SPAWN];
-      this.unsaved.add(m.id);
-      this.game.forgetScene(m.id);
-      this.say(`A new game now starts here (the start in ${m.id} is gone)`);
+      for (const [n, s] of Object.entries(m.spawns)) {
+        if (!s.start || (m === this.layout && n === name)) continue;
+        delete s.start;
+        this.unsaved.add(m.id);
+      }
     }
+    this.layout.spawns[name].start = true;
+    this.changed(`A new game starts at ${name}`);
   }
 
   /** Rename a spawn, and every exit and door in any map that brings you to it. */
@@ -415,21 +413,26 @@ export class Editor {
     for (const m of this.game.layouts.values()) {
       let touched = false;
       for (const e of m.exits) if (e.to === l.id && e.spawn === from) (e.spawn = to), (touched = true);
-      for (const p of m.props) if (p.behavior?.type === 'enter' && p.behavior.to === l.id && p.behavior.spawn === from) (p.behavior.spawn = to), (touched = true);
+      for (const p of m.props) {
+        const b = p.behavior;
+        if ((b?.type === 'enter' || b?.type === 'stairs' || b?.type === 'door') && b.to === l.id && b.spawn === from) (b.spawn = to), (touched = true);
+      }
       if (touched && m !== l) {
         this.unsaved.add(m.id);
         this.game.forgetScene(m.id);
       }
     }
     this.changed(`Spawn ${from} is now ${to}`);
-    this.claimStart(to);
   }
 
   private deleteSpawn(name: string): void {
     this.history.record();
+    const wasStart = this.layout.spawns[name]?.start;
     delete this.layout.spawns[name];
     this.changed(`Spawn ${name} removed (exits to it lead nowhere now)`);
+    if (wasStart) this.say(`${name} was the start: mark another spawn Start here`);
   }
+
 
   toggle(): void {
     if (this.active) return this.close();
@@ -907,6 +910,8 @@ export class Editor {
 
   private primary(): void {
     if (this.placing) return this.putSpot();
+    const grab = !this.exitInHand ? this.spawnAtCursor() : null;
+    if (grab) return this.placeSpot(this.layout.id, grab); // a spawn: picked up, put down with the next press
     if (this.exitInHand) {
       this.exitDrag = { x: this.cursor.x, y: this.cursor.y }; // painted to size: finished on letting go
       return;
@@ -1081,12 +1086,10 @@ export class Editor {
     const base = roomNameFor(p, here.id);
     const id = this.game.layouts.has(base) ? this.freeId(base) : base;
     const { w, h } = size(here);
-    const room = blankRoom(id, Math.max(w, 5), Math.max(h, 5));
-    ensureWayBack(room, here.id, p.sprite as string, this.game.assets);
-    this.game.layouts.set(id, room);
-    p.behavior = { type: passageKind(p), to: id };
+    this.game.layouts.set(id, blankRoom(id, Math.max(w, 5), Math.max(h, 5)));
+    const back = this.linkWay(here, p, this.game.layouts.get(id)!);
     this.unsaved.add(id);
-    this.changed(`${passageKind(p) === 'door' ? 'Door' : 'Stairs'} lead to ${id} (new room: Open map to build it)`);
+    this.changed(`${passageKind(p) === 'door' ? 'Door' : 'Stairs'} lead to ${id} (new room: Open map to build it)${back}`);
   }
 
   /** Point stairs or a door at another room, adding the way back there if it has none. */
@@ -1094,13 +1097,32 @@ export class Editor {
     this.history.record();
     const here = this.layout;
     const p = here.props[index];
-    const room = this.game.layouts.get(roomId)!;
-    p.behavior = { type: passageKind(p), to: roomId };
-    const back = ensureWayBack(room, here.id, p.sprite as string, this.game.assets);
+    const back = this.linkWay(here, p, this.game.layouts.get(roomId)!);
     this.unsaved.add(roomId);
     this.game.forgetScene(roomId);
-    const what = passageKind(p) === 'door' ? 'Door' : 'Stairs';
-    this.changed(`${what} lead to ${roomId}${back === 'added' ? ' (way back added there)' : back === 'no room' ? ': no spot there for the way back' : ''}`);
+    this.changed(`${passageKind(p) === 'door' ? 'Door' : 'Stairs'} lead to ${roomId}${back}`);
+  }
+
+  /**
+   * Link stairs or a door `p` in `here` both ways with `room`: it brings you to spawn "from_<here>" there,
+   * in front of the room's way back (added if it has none); the way back brings you to spawn
+   * "from_<room>" here, in front of `p`. Spawns already there are kept as they are (moved, renamed:
+   * they're yours). Returns a note on the way back, for the status line.
+   */
+  private linkWay(here: Layout, p: PlacedProp, room: Layout): string {
+    const { assets, content } = this.game;
+    const there = `from_${here.id}`;
+    const back = `from_${room.id}`;
+    p.behavior = { type: passageKind(p), to: room.id, spawn: there };
+    const way = ensureWayBack(room, here.id, p.sprite as string, back, assets);
+    const thereLink = way && passageLink(way.prop, assets, content);
+    if (!room.spawns[there]) {
+      const { w, h } = mapPixels(room);
+      room.spawns[there] = thereLink ? spawnFrom(thereLink.spawn) : { x: Math.floor(w / TILE / 2), y: Math.floor(h / TILE / 2), facing: 'down' };
+    }
+    const hereLink = passageLink(p, assets, content);
+    if (way && hereLink && !here.spawns[back]) here.spawns[back] = spawnFrom(hereLink.spawn);
+    return way?.added ? ' (way back added there)' : way ? '' : ': no spot there for the way back';
   }
 
   // ------------------------------------------------------------------ undo, turning
@@ -1471,13 +1493,13 @@ export class Editor {
 
   private check(): void {
     const names = this.layout.props.map((p) => label(p));
-    const { layouts, assets, content } = this.game;
+    const { layouts } = this.game;
     const hung = this.layout.props.filter((p) => p.layer === 'wall').map((p) => ({ name: label(p), rect: this.artRect(p) }));
     const set = this.layout.props.filter((p) => p.layer === 'top').map((p) => ({ name: label(p), rect: this.artRect(p) }));
     const surfaces = this.layout.props.filter((p) => !p.layer).map((p) => this.artRect(p));
     this.issues = validate(this.game.scene, names, (map, spawn) => {
       const l = layouts.get(map);
-      return !!l && spawn in layoutSpawns(l, assets, content);
+      return !!l && spawn in layoutSpawns(l);
     }, hung, { set, surfaces });
     this.checkIn = -1;
   }
@@ -1561,6 +1583,10 @@ export class Editor {
             {
               label: 'Rename spawn...', note: name,
               run: () => this.menu.ask({ title: `Rename spawn ${name} to`, value: name, allowed: /[a-z0-9_]/, done: (n) => this.renameSpawn(name, n) }),
+            },
+            {
+              label: 'Start here', note: this.layout.spawns[name].start ? 'it does' : 'a new game begins here',
+              disabled: !!this.layout.spawns[name].start, run: () => this.markStart(name),
             },
             { label: 'Delete spawn', note: name, run: () => this.deleteSpawn(name) },
           ];
@@ -1675,8 +1701,7 @@ export class Editor {
   private openMap(id: string): void {
     this.cancelHeld();
     const l = this.game.layouts.get(id)!;
-    const { assets, content } = this.game;
-    this.game.enter(id, Object.keys(layoutSpawns(l, assets, content))[0]);
+    this.game.enter(id, Object.keys(l.spawns)[0]);
     const f = this.game.player.feet();
     this.cursor.x = f.x + f.w / 2;
     this.cursor.y = f.y + f.h;
@@ -1722,19 +1747,19 @@ export class Editor {
     const p = here.props[index];
     const { assets, content } = this.game;
     if (p.sprite === undefined) p.sprite = propFrames(p, assets, content)[0]; // keep its look once its shop behavior goes
-    // where you come in: its first spawn, or (a new interior with no way in yet) its middle
-    let entry = Object.keys(layoutSpawns(inside, assets, content))[0];
-    if (entry === undefined) {
+    // where you come in: spawn "from_<here>" inside (kept if it's there; else its first spawn's spot, or its middle)
+    const entry = `from_${here.id}`;
+    if (!inside.spawns[entry]) {
+      const first = Object.values(inside.spawns)[0];
       const { w, h } = mapPixels(inside);
-      entry = `from_${here.id}`;
-      inside.spawns[entry] = { x: Math.floor(w / TILE / 2), y: Math.floor(h / TILE / 2), facing: 'down' };
+      inside.spawns[entry] = first ? { x: first.x, y: first.y, facing: first.facing } : { x: Math.floor(w / TILE / 2), y: Math.floor(h / TILE / 2), facing: 'down' };
     }
     p.behavior = { type: 'enter', to: interiorId, spawn: entry };
-    // the doorstep, the way in and where you come back out all come from the building now (see
-    // game/build.ts entrance): drop any old ones written for it
-    const outside = passageSpawn('door', interiorId);
-    delete here.spawns[`from_${interiorId}`];
-    here.exits = here.exits.filter((e) => e.to !== interiorId);
+    // coming back out: spawn "from_<interior>" on the doorstep, which the interior's unlinked exits lead to
+    const outside = `from_${interiorId}`;
+    const link = passageLink(p, assets, content);
+    if (link && !here.spawns[outside]) here.spawns[outside] = spawnFrom(link.spawn);
+    here.exits = here.exits.filter((e) => e.to !== interiorId); // the building is the way in now
     let back = 0;
     for (const ex of inside.exits) {
       if (ex.to === UNLINKED || ex.to === here.id) {
@@ -1795,6 +1820,7 @@ export class Editor {
       else {
         this.stroking = false; // the stroke's done
         if (e.button === 0 && this.exitDrag) this.finishExit();
+        if (e.button === 0 && this.placing?.drag) this.putSpot();
       }
     });
     canvas.addEventListener('mousedown', (e) => {
@@ -1825,7 +1851,9 @@ export class Editor {
           this.paint(true);
         }
       } else if (e.button === 0) {
-        if (this.placing) this.putSpot();
+        const grab = !this.placing && this.tool === 'props' && !this.held && !this.exitInHand ? this.spawnAtCursor() : null;
+        if (grab) this.placing = { name: grab, back: null, drag: true }; // a spawn: dragged, put down where it's let go
+        else if (this.placing) this.putSpot();
         else if (this.tool === 'ground') {
           this.startStroke();
           this.paint();
@@ -2034,7 +2062,9 @@ export class Editor {
     const tags: Array<{ text: string; x: number; y: number }> = [];
     for (const ex of scene.exits) if (inside(ex.area, 2)) tags.push({ text: `> ${ex.to}`, x: ex.area.x, y: ex.area.y - 12 / z });
     for (const [name, sp] of Object.entries(scene.spawns)) {
-      if (inside({ x: sp.x + 10, y: sp.y + 22, w: 12, h: 6 }, 4)) tags.push({ text: `spawn ${name}`, x: sp.x, y: sp.y + 32 });
+      if (inside({ x: sp.x + 10, y: sp.y + 22, w: 12, h: 6 }, 4)) {
+        tags.push({ text: `spawn ${name}${this.layout.spawns[name]?.start ? ' (start)' : ''}`, x: sp.x, y: sp.y + 32 });
+      }
     }
     if (this.tool === 'props' && !this.held) {
       const hit = this.propAtCursor();

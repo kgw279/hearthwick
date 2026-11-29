@@ -6,7 +6,7 @@
  */
 import { checkLayout, type Layout } from '../world/layout';
 
-const KEY = 'hearthwick.editor.drafts';
+const KEY = 'hearthwick.editor.drafts.v2'; // v2: spawns are all the maps' own (drafts from before are dropped)
 
 interface Stored { maps: Layout[]; renamedFrom: string[] }
 

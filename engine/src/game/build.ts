@@ -9,7 +9,7 @@ import type { Assets } from '../core/assets';
 import type { Rect } from '../core/geom';
 import { Prop, type Interaction } from '../world/entity';
 import type { Ground } from '../world/ground';
-import type { Behavior, Layout, LayoutGround, PlacedProp } from '../world/layout';
+import type { Behavior, Layout, LayoutGround, LayoutSpawn, PlacedProp } from '../world/layout';
 import { RoomMap } from '../world/room';
 import { cellExit, spawnAt, type Exit, type Scene, type Spawn } from '../world/scene';
 import { TileMap } from '../world/tilemap';
@@ -204,10 +204,11 @@ export function artRect(p: PlacedProp, frame: string, assets: Assets): Rect {
   return { x: at.x + b.x, y: at.y + b.y, w: b.w, h: b.h };
 }
 
-/** The spawn a map's stairs, door or building door to `from` puts you on when you arrive from there. */
-export const passageSpawn = (kind: 'stairs' | 'door', from: string) => `${kind}:${from}`;
-
-/** How a passage (stairs or a door) sits in the map: its way through, where you arrive, and what walls it in. */
+/**
+ * How a passage (stairs, a door, a building's door) sits in the map: its way through (to the spawn its
+ * behavior names, in the map it leads to), what walls it in, and where in front of it a spawn for
+ * arriving here naturally goes (the editor puts one there when it links a way back).
+ */
 export interface PassageLink { exit: Exit; spawn: Spawn; rails: Rect[] }
 
 const RAIL = 5; // px: the sides and top of a stairwell
@@ -218,15 +219,15 @@ const WELL = 32; // px: the stairwell is the lower part of the stairs' art, this
  *  - Stairs: their lower 32px is the stairwell, railed in on its sides and top (stairs up also block the
  *    wall they climb into), so they can only be walked onto from below; the way through is inside it.
  *  - A door hangs on a wall face: walking up into it from the floor in front goes through.
- * Either way you arrive just in front, facing into the room. (The player's feet are rows 22-28 of its sprite.)
+ * Either way the spot to arrive is just in front, facing into the room. (The player's feet are rows 22-28 of its sprite.)
  */
-export function passageLink(p: PlacedProp, here: string, assets: Assets, content: Content): PassageLink | null {
+export function passageLink(p: PlacedProp, assets: Assets, content: Content): PassageLink | null {
   const b = p.behavior;
   if (b?.type === 'enter') return entrance(p, b, assets, content);
   if (b?.type !== 'stairs' && b?.type !== 'door') return null;
   const a = artRect(p, propFrames(p, assets, content)[0], assets);
   const bottom = a.y + a.h;
-  const to = { to: b.to, spawn: passageSpawn(b.type, here) };
+  const to = { to: b.to, spawn: b.spawn };
   const arrive = (feetY: number): Spawn => ({ x: Math.round(a.x + a.w / 2 - 16), y: feetY - 22, facing: 'down' });
   if (b.type === 'door') {
     return { exit: { area: { x: a.x, y: bottom, w: a.w, h: 6 }, ...to, dir: 'up' }, spawn: arrive(bottom + 12), rails: [] };
@@ -248,7 +249,7 @@ export function passageLink(p: PlacedProp, here: string, assets: Assets, content
 /**
  * A building's way in: its doorstep is just below what it blocks (or its base, if it blocks nothing).
  * Walking up into the doorstep goes inside; coming back out, you arrive on it, facing out. Both come
- * from the building, so they move with it. (Inside, the way out leads to spawn "door:<interior>".)
+ * from the building, so they move with it.
  */
 function entrance(p: PlacedProp, b: { to: string; spawn: string }, assets: Assets, content: Content): PassageLink {
   const frame = propFrames(p, assets, content)[0];
@@ -261,19 +262,15 @@ function entrance(p: PlacedProp, b: { to: string; spawn: string }, assets: Asset
   };
 }
 
-/** What a passage's arrival spawn is called in the map it leads from: stairs, doors and buildings' doors. */
-function passageKey(p: PlacedProp): 'stairs' | 'door' {
-  return p.behavior?.type === 'stairs' ? 'stairs' : 'door';
+
+/** Every spawn a layout has, in world pixels (the player's top-left standing there). */
+export function layoutSpawns(layout: Layout): Record<string, Spawn> {
+  return Object.fromEntries(Object.entries(layout.spawns).map(([k, s]) => [k, spawnAt(s.x, s.y, s.facing)]));
 }
 
-/** Every spawn a layout offers: its own, plus one in front of each of its stairs, doors and buildings. */
-export function layoutSpawns(layout: Layout, assets: Assets, content: Content): Record<string, Spawn> {
-  const out: Record<string, Spawn> = Object.fromEntries(Object.entries(layout.spawns).map(([k, s]) => [k, spawnAt(s.x, s.y, s.facing)]));
-  for (const p of layout.props) {
-    const link = passageLink(p, layout.id, assets, content);
-    if (link) out[passageSpawn(passageKey(p), link.exit.to)] = link.spawn;
-  }
-  return out;
+/** A spawn for a layout at a spot in world pixels (the player's top-left, as passageLink gives it). */
+export function spawnFrom(s: Spawn): LayoutSpawn {
+  return { x: s.x / 32, y: (s.y + 9) / 32, facing: s.facing };
 }
 
 /** A market stall's collider for the way its art faces (it turns, and its footprint turns with it). */
@@ -341,7 +338,7 @@ export function buildScene(layout: Layout, assets: Assets, content: Content, hoo
     'cell' in e ? cellExit(e.cell[0], e.cell[1], e.to, e.spawn, e.dir) : { area: { ...e.area }, to: e.to, spawn: e.spawn, dir: e.dir });
   const blockers: Rect[] = [];
   for (const p of layout.props) {
-    const link = passageLink(p, layout.id, assets, content);
+    const link = passageLink(p, assets, content);
     if (link) {
       exits.push(link.exit);
       blockers.push(...link.rails);
@@ -352,7 +349,7 @@ export function buildScene(layout: Layout, assets: Assets, content: Content, hoo
     id: layout.id,
     ground: g,
     props: seatTops(layout, layout.props.map((p) => buildProp(p, assets, content, hooks)), assets, content),
-    spawns: layoutSpawns(layout, assets, content),
+    spawns: layoutSpawns(layout),
     exits,
     blockers,
     backdrop: layout.backdrop,

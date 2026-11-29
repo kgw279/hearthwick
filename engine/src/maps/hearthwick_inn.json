@@ -21,10 +21,10 @@
       "------------------------"
     ]
   },
-  "spawns": {"start": {"x": 2.5, "y": 2.96875, "facing": "down"}, "from_hearthwick_town_square": {"x": 6, "y": 4, "facing": "down"}},
+  "spawns": {"from_inn_ground": {"x": 2.5, "y": 2.96875, "facing": "down"}, "from_hearthwick_town_square": {"x": 6, "y": 4, "facing": "down"}},
   "exits": [],
   "props": [
-    {"sprite": "hearthwick_inn", "x": 98, "y": 110},
+    {"sprite": "hearthwick_inn", "x": 98, "y": 110, "behavior": {"type": "enter", "to": "inn_ground", "spawn": "from_hearthwick_inn"}},
     {"collider": "trunk", "sprite": "oak_tree", "x": 62, "y": 120},
     {"sprite": "shrub", "x": 135, "y": 117},
     {"sprite": "fern", "x": 146, "y": 103}

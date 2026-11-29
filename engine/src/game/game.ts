@@ -15,7 +15,7 @@ import { drawText, measure } from '../ui/text';
 import { hint } from '../ui/buttons';
 import { RoomMap } from '../world/room';
 import { DialogBox, drawPrompt, Emotes, FloatTexts } from '../ui/widgets';
-import { loadLayouts, START_SPAWN, type Layout } from '../world/layout';
+import { loadLayouts, type Layout } from '../world/layout';
 import { artRect, buildScene, layoutSpawns, propFrames, titleOf, type SceneHooks } from './build';
 import { Content } from './data';
 import { Editor } from '../editor/editor';
@@ -197,9 +197,9 @@ export class Game {
     this.cookbook = new Cookbook(this.content);
     this.washing = new Washing(this.content);
     this.editor = new Editor(this);
-    // the opening scene: the map with the start spawn (none, while maps are being made: the first map's middle)
-    const opening = [...this.layouts.values()].find((l) => START_SPAWN in l.spawns);
-    if (opening) this.enter(opening.id, START_SPAWN);
+    // the opening scene: the map with the spawn marked start (none, while maps are being made: the first map's middle)
+    const start = [...this.layouts.values()].flatMap((l) => Object.entries(l.spawns).filter(([, s]) => s.start).map(([n]) => [l.id, n]))[0];
+    if (start) this.enter(start[0], start[1]);
     else this.enter([...this.layouts.keys()].sort()[0]);
   }
 
@@ -230,10 +230,15 @@ export class Game {
     });
   }
 
-  /** Where guests come in and go out of a map: its front door (its first spawn), at their feet. */
+  /**
+   * Where guests come in and go out of a map, at their feet: its front door (the spawn a building's door
+   * outside brings you to; else its first spawn).
+   */
   private doorOf(layout: string): { x: number; y: number } {
-    const sp = layoutSpawns(this.layouts.get(layout)!, this.assets, this.content);
-    const s = sp.front ?? Object.values(sp)[0] ?? { x: 0, y: 0 };
+    const sp = layoutSpawns(this.layouts.get(layout)!);
+    const front = [...this.layouts.values()].flatMap((l) => l.props).map((p) => p.behavior)
+      .find((b) => b?.type === 'enter' && b.to === layout) as { spawn: string } | undefined;
+    const s = (front && sp[front.spawn]) ?? Object.values(sp)[0] ?? { x: 0, y: 0 };
     return { x: s.x + 16, y: s.y + 28 };
   }
 
@@ -496,7 +501,7 @@ export class Game {
    */
   leadsSomewhere(to: string, spawn: string): boolean {
     const l = this.layouts.get(to);
-    return !!l && spawn in layoutSpawns(l, this.assets, this.content);
+    return !!l && spawn in layoutSpawns(l);
   }
 
   /** This scene's exits that lead nowhere (see leadsSomewhere): walls, for now. */
