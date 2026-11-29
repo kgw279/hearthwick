@@ -45,6 +45,16 @@ export function drawText(r: Renderer, assets: Assets, text: string, x: number, y
       cx += SPACE;
       continue;
     }
+    if (ch === '_') {
+      // the fonts have no underscore (map and piece names use them): a short line along the baseline
+      if (ink) r.rect(cx + 1, y + 8, 4, 1, '#45283c', true);
+      else {
+        r.rect(cx, y + 7, 6, 3, '#120e18', true);
+        r.rect(cx + 1, y + 8, 4, 1, '#ffffff', true);
+      }
+      cx += ADVANCE;
+      continue;
+    }
     const name = glyphName(ch, ink);
     if (name && assets.has(name)) r.sprite(name, cx, y);
     cx += ADVANCE;

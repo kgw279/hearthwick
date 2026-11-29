@@ -34,10 +34,26 @@ export interface Prompt {
 }
 
 const ROW = 13;
-const W = 220;
+/** The menu is as wide as its longest row needs (label, gap, note), between these. */
+const MIN_W = 220;
+const GAP = 14;
+/** Room kept clear above it (the editor's top bar) and below it (the bottom bar). */
+const TOP = 26;
+const BOTTOM = 52;
+/** The prompt box's width. */
+const W = 260;
+
+/** Text cut to fit `max` px, ending ".." if it was cut. */
+function fit(t: string, max: number): string {
+  if (measure(t) <= max) return t;
+  let s = t;
+  while (s.length && measure(s + '..') > max) s = s.slice(0, -1);
+  return s + '..';
+}
 
 export class Menu {
-  pages: Array<{ page: MenuPage; index: number }> = [];
+  /** Open pages, the last on top: its chosen row, and how far its list is scrolled (a long one scrolls). */
+  pages: Array<{ page: MenuPage; index: number; scroll: number }> = [];
   private prompt: Prompt | null = null;
   private rows: Array<{ y: number; i: number }> = [];
   private box = { x: 0, y: 0, w: 0, h: 0 };
@@ -67,11 +83,11 @@ export class Menu {
   }
 
   show(page: MenuPage): void {
-    this.pages = [{ page, index: firstEnabled(page) }];
+    this.pages = [{ page, index: firstEnabled(page), scroll: 0 }];
   }
 
   push(page: MenuPage): void {
-    this.pages.push({ page, index: firstEnabled(page) });
+    this.pages.push({ page, index: firstEnabled(page), scroll: 0 });
   }
 
   close(): void {
@@ -133,12 +149,19 @@ export class Menu {
     return true;
   }
 
-  /** The mouse wheel over the menu: steps the setting under it. True if the wheel was the menu's. */
+  /** The mouse wheel over the menu: steps the setting under it, or scrolls a long list. True if the wheel was the menu's. */
   wheel(x: number, y: number, d: number): boolean {
     if (!this.open) return false;
     const row = this.rows.find((r) => y >= r.y && y < r.y + ROW && x >= this.box.x && x < this.box.x + this.box.w);
-    if (row) this.cycle(row.i, d);
+    if (row && this.cycle(row.i, d)) return true;
+    const top = this.pages[this.pages.length - 1];
+    if (top) top.scroll = Math.max(0, Math.min(top.page.items.length - this.visibleRows(), top.scroll + d));
     return true;
+  }
+
+  /** How many rows fit on screen at once. */
+  private visibleRows(): number {
+    return Math.max(3, Math.floor((VIEW_H - TOP - BOTTOM - 30) / ROW));
   }
 
   private choose(i: number): void {
@@ -173,29 +196,56 @@ export class Menu {
     const top = this.pages[this.pages.length - 1];
     if (!top) return;
     const { page, index } = top;
-    const h = 24 + page.items.length * ROW + 6;
-    const x = Math.round((VIEW_W - W) / 2);
-    const y = Math.round(Math.max(26, (VIEW_H - 80 - h) / 2));
-    this.box = { x, y, w: W, h };
-    r.nine('panel_dark', x, y, W, h);
-    drawText(r, assets, page.title, x + 10, y + 8);
-    r.rect(x + 8, y + 19, W - 16, 1, '#5a4d6e', true);
+    const noteOf = (it: MenuItem) => (it.note ? (it.cycle ? `< ${it.note} >` : it.note) : ''); // a setting: its option, to step through
+    // as wide as the longest row needs, within the screen; labels and notes cut to fit if it's narrow
+    const need = Math.max(measure(page.title) + 20, ...page.items.map((it) => {
+      const n = noteOf(it);
+      return 20 + measure(`> ${it.label}`) + (n ? GAP + measure(n) : 0);
+    }));
+    const w = Math.min(VIEW_W - 16, Math.max(MIN_W, need));
+    // a long list shows what fits and scrolls to keep the chosen row in view
+    const vis = Math.min(page.items.length, this.visibleRows());
+    top.scroll = Math.max(0, Math.min(top.scroll, page.items.length - vis));
+    if (index < top.scroll) top.scroll = index;
+    if (index >= top.scroll + vis) top.scroll = index - vis + 1;
+    const h = 24 + vis * ROW + 6;
+    const x = Math.round((VIEW_W - w) / 2);
+    const y = Math.round(Math.max(TOP, (VIEW_H - BOTTOM - h) / 2));
+    this.box = { x, y, w, h };
+    r.nine('panel_dark', x, y, w, h);
+    const more = page.items.length > vis;
+    drawText(r, assets, fit(page.title, w - (more ? 70 : 20)), x + 10, y + 8);
+    if (more) {
+      const pos = `${top.scroll + 1}-${top.scroll + vis} of ${page.items.length}`;
+      r.ctx.globalAlpha = 0.6;
+      drawText(r, assets, pos, x + w - 10 - measure(pos), y + 8);
+      r.ctx.globalAlpha = 1;
+    }
+    r.rect(x + 8, y + 19, w - 16, 1, '#5a4d6e', true);
     this.rows = [];
-    page.items.forEach((it, i) => {
-      const ry = y + 23 + i * ROW;
+    const ctx = r.ctx;
+    for (let i = top.scroll; i < top.scroll + vis; i++) {
+      const it = page.items[i];
+      const ry = y + 23 + (i - top.scroll) * ROW;
       this.rows.push({ y: ry, i });
-      if (i === index) r.rect(x + 6, ry - 1, W - 12, ROW, '#3d3150', true);
-      const ctx = r.ctx;
+      if (i === index) r.rect(x + 6, ry - 1, w - 12, ROW, '#3d3150', true);
+      // the label first; the note gets what's left (and is cut short if it must be)
+      const label = fit((i === index ? '> ' : '  ') + it.label, w - 20);
+      const room = w - 20 - measure(label) - GAP;
       if (it.disabled) ctx.globalAlpha = 0.4;
-      drawText(r, assets, (i === index ? '> ' : '  ') + it.label, x + 10, ry + 2);
+      drawText(r, assets, label, x + 10, ry + 2);
       ctx.globalAlpha = 1;
-      if (it.note) {
-        const note = it.cycle ? `< ${it.note} >` : it.note; // a setting: its option, to step through
+      const n = noteOf(it);
+      if (n && room > 16) {
+        const note = fit(n, room);
         ctx.globalAlpha = it.cycle ? 0.9 : 0.6;
-        drawText(r, assets, note, x + W - 10 - measure(note), ry + 2);
+        drawText(r, assets, note, x + w - 10 - measure(note), ry + 2);
         ctx.globalAlpha = 1;
       }
-    });
+    }
+    // more above / below: a small arrow at the panel's edge
+    if (more && top.scroll > 0) r.rect(x + w / 2 - 2, y + 21, 5, 1, '#9badb7', true);
+    if (more && top.scroll + vis < page.items.length) r.rect(x + w / 2 - 2, y + h - 4, 5, 1, '#9badb7', true);
   }
 
   private drawPrompt(r: Renderer, assets: Assets, input: Input, time: number): void {
@@ -205,7 +255,7 @@ export class Menu {
     const h = 58;
     this.box = { x, y, w: W, h };
     r.nine('panel_dark', x, y, W, h);
-    drawText(r, assets, p.title, x + 10, y + 8);
+    drawText(r, assets, fit(p.title, W - 20), x + 10, y + 8);
     r.rect(x + 10, y + 22, W - 20, 14, '#1b1520', true);
     const caret = Math.floor(time * 2) % 2 ? '_' : ' ';
     // a long line shows its end, where you're typing
