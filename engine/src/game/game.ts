@@ -471,6 +471,7 @@ export class Game {
     this.camera.setWorld(scene.ground.pixelW, scene.ground.pixelH);
     this.camera.centerOn(this.player.center.x, this.player.center.y);
     this.target = null;
+    this.findDeadEnds();
   }
 
   /**
@@ -486,19 +487,36 @@ export class Game {
     this.entities = [...scene.props, this.player];
     this.camera.setWorld(scene.ground.pixelW, scene.ground.pixelH);
     this.target = null;
+    this.findDeadEnds();
   }
 
-  /** Fade out, change scene, fade in. Ignored while a transition is already running. */
+  /**
+   * Whether a way out leads somewhere: its map exists and has the spawn it brings you to. One that
+   * doesn't (a map still being made) is shut: you can't walk into it, and a door to it won't open.
+   */
+  leadsSomewhere(to: string, spawn: string): boolean {
+    const l = this.layouts.get(to);
+    return !!l && spawn in layoutSpawns(l, this.assets, this.content);
+  }
+
+  /** This scene's exits that lead nowhere (see leadsSomewhere): walls, for now. */
+  private deadEnds: Rect[] = [];
+
+  private findDeadEnds(): void {
+    this.deadEnds = this.scene.exits.filter((e) => !this.leadsSomewhere(e.to, e.spawn)).map((e) => e.area);
+  }
+
+  /** Fade out, change scene, fade in. Ignored while a transition is already running, or if it leads nowhere. */
   goTo(id: string, spawnId: string): void {
-    if (this.transition) return;
+    if (this.transition || !this.leadsSomewhere(id, spawnId)) return;
     this.furnish.putBack(); // furniture stays in the room it's in (pack it away to take it elsewhere)
-    this.getScene(id); // fail fast on a bad id
     this.transition = { phase: 'out', t: 0, to: id, spawn: spawnId };
   }
 
   blocked = (r: Rect): boolean => {
     if (this.scene.ground.blocks(r)) return true;
     for (const b of this.scene.blockers) if (overlaps(r, b)) return true;
+    for (const d of this.deadEnds) if (overlaps(r, d)) return true;
     for (const e of this.entities) {
       if (e === this.player) continue;
       const c = e.collider();
@@ -538,7 +556,7 @@ export class Game {
     const feet = this.player.feet();
     for (const ex of this.scene.exits) {
       if (ex.dir && ex.dir !== this.player.facing) continue;
-      if (overlaps(feet, ex.area)) return ex;
+      if (overlaps(feet, ex.area) && this.leadsSomewhere(ex.to, ex.spawn)) return ex;
     }
     return null;
   }
